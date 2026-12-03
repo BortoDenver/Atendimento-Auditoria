@@ -156,6 +156,12 @@ Como funciona:
 
 Para os pontos do auditor que dependem de outras áreas, em vez do grupo no Teams.
 
+- **Áreas por pendência**: ao cadastrar, marque as áreas que precisam atuar (Contabilidade e/ou DFs). O Atendimento a Auditoria está sempre incluído e dá o último check. A área não envolvida aparece como "Não envolvida" e não precisa dar check; por exemplo, uma memória de cálculo só com a Contabilidade. No painel do **Log**, o Atendimento pode incluir ou retirar uma área enquanto ela não deu o check, e a mudança fica no log.
+- **Relatório de pendências**: o botão abre um painel com o que está sem o check de cada área. Ele separa o que está "aguardando o check de vocês" e, se você quiser, o que ainda vai chegar à área. Nele:
+  - escolha as áreas que entram e a responsável de cada uma, que fica salva em `config/internas` e entra no texto com @;
+  - **Copiar texto para o Teams** copia o texto pronto;
+  - **Gerar PDF** abre a versão para imprimir ou salvar em PDF.
+  - No Teams, a menção de verdade só acontece quando você digita @ e escolhe o nome.
 - **Nova pendência** (só o Atendimento a Auditoria e o dono). Campos:
   - ponto pendente;
   - fundo (texto livre);

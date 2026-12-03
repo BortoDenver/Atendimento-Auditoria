@@ -323,6 +323,12 @@ h2 { margin: 0; font-size: 15px; font-weight: 700; }
 .int-ck input:disabled { cursor: not-allowed; }
 .int-ck.ok span { color: var(--ok); font-family: var(--mono); font-weight: 500; }
 .int-ck.vez span { color: var(--accent); font-weight: 600; }
+.int-ck.na { font-size: 11.5px; color: var(--muted); font-style: italic; opacity: .8; }
+.int-areas { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 13px; color: var(--ink); font-weight: 400; margin-top: 4px; }
+.int-areas label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+.int-areas input { accent-color: var(--accent); width: 16px; height: 16px; }
+.int-areas .fixo { color: var(--muted); cursor: default; } .int-areas small { color: var(--muted); }
+.int-rel-txt { margin: 0; white-space: pre-wrap; font: 12.5px/1.6 var(--mono); background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; max-height: 360px; overflow: auto; }
 .int-painel { display: flex; flex-direction: column; gap: 10px; min-width: 0 !important; position: sticky; left: 0; max-width: 100%; }
 .int-log { border: 1px solid var(--line-2); background: var(--surface); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
 .int-log-l { display: grid; grid-template-columns: 140px minmax(0, 1fr) auto; gap: 10px; font-size: 13px; padding: 3px 0; border-top: 1px solid var(--line-2); }
@@ -2368,7 +2374,9 @@ const INT_ETAPAS = [
 const INT_NOME = Object.fromEntries(INT_ETAPAS.map((e) => [e.k, e]));
 const AREAS_EQ = [["cont", "Contabilidade"], ["dfs", "DFs"], ["aud", "Atendimento a Auditoria"]];
 const intLista = () => [...S.int.itens.values()];
-const intEtapaAtual = (t) => (t.status === "concluida" ? null : INT_ETAPAS.find((e) => !(t.etapas && t.etapas[e.k] && t.etapas[e.k].em)) || null);
+// áreas envolvidas na pendência (o Atendimento sempre); pendências antigas, sem "areas", envolvem as três
+const intEtapas = (t) => INT_ETAPAS.filter((e) => e.k === "aud" || !Array.isArray(t.areas) || t.areas.includes(e.k));
+const intEtapaAtual = (t) => (t.status === "concluida" ? null : intEtapas(t).find((e) => !(t.etapas && t.etapas[e.k] && t.etapas[e.k].em)) || null);
 const intAbertas = () => intLista().filter((t) => t.status !== "concluida");
 const areaDe = (id) => (S.pessoas.find((p) => p.id === id) || {}).area || "";
 // pendências abertas esperando a área desta pessoa
@@ -2377,6 +2385,7 @@ const intPodeCriar = () => S.canWrite && (S.isOwner || areaDe(S.me?.id) === "aud
 const INT_TIPOS = ["Exercício social", "Liquidação", "Transformação", "Transferência", "Evento"];
 function intAssinar() {
   if (S.int.unsub || !S.db) return;
+  S.db.doc("config/internas").onSnapshot((s) => { S.int.cfg = s.exists ? s.data() : null; if (S.view.name === "internas") render(); }, () => {});
   S.int.unsub = S.db.collection("internas").onSnapshot((snap) => {
     S.int.itens = new Map(snap.docs.map((d) => [d.id, { ...d.data(), id: d.id }])); S.int.carregado = true;
     if (["internas", "mine", "portalid"].includes(S.view.name)) render(); else renderNav();
@@ -2402,6 +2411,63 @@ async function intComentar(id) {
   delete S.int.rasc[id]; if (inp) inp.value = "";
   await intSalvar(id, { coms: { [cid]: { u: S.me?.id || null, q: new Date().toISOString(), t: txt.slice(0, 2000) } } }, "Comentário salvo");
 }
+// ---------- Relatório de pendências (texto para o Teams ou PDF) ----------
+// Por área: o que está sem o check dela. "Na vez da área" = já pode agir; "na sequência" = espera a área anterior.
+const intDias = (t) => { const d = diasAte(String(t.data || t.criadoEm || "").slice(0, 10)); return d === null ? null : -d; };
+function intRelDados() {
+  const R = S.int.rel, ab = intAbertas();
+  return INT_ETAPAS.filter((e) => R.areas[e.k]).map((e) => {
+    const sem = ab.filter((t) => intEtapas(t).some((x) => x.k === e.k) && !(t.etapas && t.etapas[e.k] && t.etapas[e.k].em))
+      .sort((a, b) => ((PID_URG[a.urg]?.o ?? 3) - (PID_URG[b.urg]?.o ?? 3)) || String(a.data || a.criadoEm || "").localeCompare(String(b.data || b.criadoEm || "")));
+    const vez = sem.filter((t) => intEtapaAtual(t)?.k === e.k), depois = R.depois ? sem.filter((t) => intEtapaAtual(t)?.k !== e.k) : [];
+    return { e, vez, depois, lider: (S.int.cfg?.lider || {})[e.k] || "" };
+  });
+}
+const intRelLinha = (t, i) => {
+  const u = PID_URG[t.urg], d = intDias(t);
+  return `${i + 1}. ${t.titulo}${t.fundoNome ? " — " + t.fundoNome : ""}${t.tipoEvento ? " · " + t.tipoEvento : ""}${t.data ? " · " + br(t.data) : ""}${u ? " · urgência " + u.n.toLowerCase() : ""}${d > 0 ? ` · há ${d} dia${d > 1 ? "s" : ""}` : ""}`;
+};
+function intRelTexto() {
+  const agora = new Date(), blocos = intRelDados();
+  let s = `PENDÊNCIAS INTERNAS — ATENDIMENTO A AUDITORIA\nPosição de ${agora.toLocaleDateString("pt-BR")} às ${agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}\n`;
+  for (const b of blocos) {
+    const quem = b.lider ? `@${pname(b.lider)}` : b.e.n;
+    s += `\n▪ ${b.e.n.toUpperCase()} — ${quem}\n`;
+    if (!b.vez.length && !b.depois.length) { s += "Nenhuma pendência sem check. ✅\n"; continue; }
+    s += `${b.vez.length} pendência(s) aguardando o check de vocês:\n`;
+    s += b.vez.length ? b.vez.map(intRelLinha).join("\n") + "\n" : "—\n";
+    if (b.depois.length) s += `Na sequência (aguardando a área anterior): ${b.depois.length}\n` + b.depois.map((t, i) => intRelLinha(t, i) + ` (aguardando ${intEtapaAtual(t)?.n})`).join("\n") + "\n";
+  }
+  return s.trim();
+}
+function intRelPainel() {
+  const R = S.int.rel, lid = S.int.cfg?.lider || {}, pessoasDa = (k) => equipeIds().filter((id) => areaDe(id) === k);
+  return `<section class="card cfg-card" id="intRel"><header><div class="row between"><h2>Relatório de pendências</h2><button class="btn sm" data-act="int-rel-x">Fechar</button></div>
+    <p>O que está sem o check de cada área, para enviar no grupo do Teams no fim do dia. A responsável de cada área entra marcada com @ no texto e fica salva para os próximos dias.</p></header>
+    <div class="form" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+      ${INT_ETAPAS.map((e) => `<div class="lbl"><label class="row" style="gap:6px;color:var(--ink);font-size:13px"><input type="checkbox" data-intrelarea="${e.k}"${R.areas[e.k] ? " checked" : ""}> ${esc(e.n)}</label>
+        <select class="in" data-intlider="${e.k}" aria-label="Responsável de ${esc(e.n)}"${S.canWrite ? "" : " disabled"}><option value="">Responsável da área…</option>${(pessoasDa(e.k).length ? pessoasDa(e.k) : equipeIds()).map((id) => `<option value="${esc(id)}"${lid[e.k] === id ? " selected" : ""}>${esc(pname(id))}</option>`).join("")}</select></div>`).join("")}
+    </div>
+    <label class="hint" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-intreldepois${R.depois ? " checked" : ""}> Incluir também o que ainda vai chegar à área (aguardando a área anterior)</label>
+    <pre class="int-rel-txt" id="intRelTxt">${esc(intRelTexto())}</pre>
+    <div class="row"><button class="btn pri" data-act="int-rel-copiar">${ic("copy", 15)}Copiar texto para o Teams</button><button class="btn" data-act="int-rel-pdf">${ic("upload", 15)}Gerar PDF</button>
+      <span class="hint">No Teams, a marcação vira menção quando você digita @ e escolhe o nome. O texto já indica quem marcar.</span></div></section>`;
+}
+function intRelPdf() {
+  const agora = new Date(), blocos = intRelDados(), w = window.open("", "_blank");
+  if (!w) { toast("O navegador bloqueou a janela do PDF. Permita pop-ups para este site.", true); return; }
+  const linhas = (l, extra) => l.map((t) => { const u = PID_URG[t.urg], d = intDias(t); return `<tr><td>${esc(t.titulo)}${extra ? `<div class="m">aguardando ${esc(intEtapaAtual(t)?.n || "")}</div>` : ""}</td><td>${esc(t.fundoNome || "—")}</td><td>${esc(t.tipoEvento || "—")}</td><td>${t.data ? esc(br(t.data)) : "—"}</td><td>${u ? esc(u.n) : "—"}</td><td>${d > 0 ? d + " d" : "hoje"}</td></tr>`; }).join("");
+  const tab = (l, extra) => `<table><thead><tr><th>Ponto pendente</th><th>Fundo</th><th>Tipo de evento</th><th>Data</th><th>Urgência</th><th>Em aberto</th></tr></thead><tbody>${linhas(l, extra)}</tbody></table>`;
+  w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Pendências internas ${agora.toLocaleDateString("pt-BR").replace(/\//g, "-")}</title>
+    <style>body{font:12px/1.45 "IBM Plex Sans",Arial,sans-serif;color:#1a2422;margin:28px}h1{font-size:18px;margin:0}h2{font-size:14px;margin:20px 0 6px;padding-bottom:4px;border-bottom:2px solid #1d5c54}
+    .s{color:#5a6763;margin:2px 0 8px}table{width:100%;border-collapse:collapse;margin:4px 0 8px}th,td{text-align:left;padding:5px 6px;border-bottom:1px solid #e1e5e1;vertical-align:top}th{font-size:10.5px;text-transform:uppercase;color:#5a6763}.m{color:#5a6763;font-size:10.5px}.ok{color:#22663e}</style></head><body>
+    <h1>Pendências internas — Atendimento a Auditoria</h1><p class="s">Posição de ${agora.toLocaleDateString("pt-BR")} às ${agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</p>
+    ${blocos.map((b) => `<h2>${esc(b.e.n)}${b.lider ? ` — responsável: ${esc(pname(b.lider))}` : ""}</h2>
+      ${!b.vez.length && !b.depois.length ? `<p class="ok">Nenhuma pendência sem check.</p>` : `<p class="s">${b.vez.length} aguardando o check da área</p>${b.vez.length ? tab(b.vez) : ""}${b.depois.length ? `<p class="s">Na sequência (aguardando a área anterior): ${b.depois.length}</p>${tab(b.depois, true)}` : ""}`}`).join("")}
+    <script>window.onload=function(){setTimeout(function(){window.print()},300)}<\/script></body></html>`);
+  w.document.close();
+}
+
 // data e hora local: "03/12/2026 14:32"
 const dataHora = (iso) => { if (!iso) return ""; const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleDateString("pt-BR") + " " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); };
 const novoId = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -2410,31 +2476,32 @@ function intLog(t) {
   const l = Object.values(t.log || {}).filter((x) => x && x.q);
   if (!l.length) {
     if (t.criadoEm) l.push({ q: t.criadoEm, u: t.criadoPor, acao: "criou" });
-    for (const e of INT_ETAPAS) if (t.etapas && t.etapas[e.k] && t.etapas[e.k].em) l.push({ q: t.etapas[e.k].em, u: t.etapas[e.k].por, acao: "check", area: e.k });
+    for (const e of intEtapas(t)) if (t.etapas && t.etapas[e.k] && t.etapas[e.k].em) l.push({ q: t.etapas[e.k].em, u: t.etapas[e.k].por, acao: "check", area: e.k });
   }
   return l.sort((a, b) => String(a.q).localeCompare(String(b.q)));
 }
-const intLogTxt = (x) => x.acao === "criou" ? "Pendência cadastrada" : x.acao === "check" ? `Check de ${INT_NOME[x.area]?.n || x.area}` : x.acao === "desmarcou" ? `Check de ${INT_NOME[x.area]?.n || x.area} desmarcado` : x.acao === "concluiu" ? "Os 3 checks: foi para Concluídos" : x.acao === "reabriu" ? "Voltou para Pendências" : x.acao;
+const intLogTxt = (x) => x.acao === "criou" ? "Pendência cadastrada" + (Array.isArray(x.areas) ? " · áreas: " + x.areas.map((k) => INT_NOME[k]?.n || k).join(", ") : "") : x.acao === "areas" ? "Áreas alteradas: " + (x.areas || []).map((k) => INT_NOME[k]?.n || k).join(", ") : x.acao === "check" ? `Check de ${INT_NOME[x.area]?.n || x.area}` : x.acao === "desmarcou" ? `Check de ${INT_NOME[x.area]?.n || x.area} desmarcado` : x.acao === "concluiu" ? "Todos os checks: foi para Concluídos" : x.acao === "reabriu" ? "Voltou para Pendências" : x.acao;
 // marca ou desmarca o check de uma área (em ordem: Contabilidade → DFs → Atendimento)
 async function intMarcar(id, k, marcar) {
   const t = S.int.itens.get(id); if (!t) return;
-  const i = INT_ETAPAS.findIndex((e) => e.k === k), feito = (x) => !!(t.etapas && t.etapas[x.k] && t.etapas[x.k].em), agora = new Date().toISOString(), u = S.me?.id || null;
+  const ET = intEtapas(t), i = ET.findIndex((e) => e.k === k), feito = (x) => !!(t.etapas && t.etapas[x.k] && t.etapas[x.k].em), agora = new Date().toISOString(), u = S.me?.id || null;
+  if (i < 0) { toast(`${INT_NOME[k].n} não está nesta pendência.`, true); return render(); }
   if (marcar) {
-    const antes = INT_ETAPAS.slice(0, i).find((e) => !feito(e));
+    const antes = ET.slice(0, i).find((e) => !feito(e));
     if (antes) { toast(`Primeiro ${antes.n} precisa dar o check.`, true); return render(); }
-    const ult = INT_ETAPAS.slice(i + 1).every((e) => feito(e)) && i === INT_ETAPAS.length - 1;
+    const ult = i === ET.length - 1;
     const patch = { etapas: { [k]: { por: u, em: agora } }, log: { [novoId("l")]: { q: agora, u, acao: "check", area: k } } };
     if (ult) Object.assign(patch, { status: "concluida", concluidaEm: agora }), (patch.log[novoId("l")] = { q: agora, u, acao: "concluiu" });
-    const ok = await intSalvar(id, patch, ult ? "Os 3 checks: foi para Concluídos" : `Check de ${INT_ETAPAS[i].n} · ${dataHora(agora)}`);
+    const ok = await intSalvar(id, patch, ult ? "Todos os checks: foi para Concluídos" : `Check de ${ET[i].n} · ${dataHora(agora)}`);
     if (ok && ult && t.pidId && S.pid.tarefas.has(t.pidId) && S.pid.tarefas.get(t.pidId).status !== "concluida")
       pidSalvar([t.pidId], { status: "concluida", concluidaEm: agora, concluidaPor: u, auto: "Concluída nas Pendências internas" }, () => "Tarefa do Portal ID também concluída");
   } else {
-    const depois = INT_ETAPAS.slice(i + 1).find((e) => feito(e));
+    const depois = ET.slice(i + 1).find((e) => feito(e));
     if (depois) { toast(`Desmarque antes o check de ${depois.n}.`, true); return render(); }
-    if (!confirm(`Desmarcar o check de ${INT_ETAPAS[i].n}?`)) return render();
+    if (!confirm(`Desmarcar o check de ${ET[i].n}?`)) return render();
     const patch = { etapas: { [k]: { por: null, em: null } }, log: { [novoId("l")]: { q: agora, u, acao: "desmarcou", area: k } } };
     if (t.status === "concluida") Object.assign(patch, { status: "aberta", concluidaEm: null });
-    await intSalvar(id, patch, `Check de ${INT_ETAPAS[i].n} desmarcado`);
+    await intSalvar(id, patch, `Check de ${ET[i].n} desmarcado`);
   }
 }
 const intCheck = (id) => { const e = intEtapaAtual(S.int.itens.get(id)); if (e) return intMarcar(id, e.k, true); };
@@ -2443,10 +2510,11 @@ async function intCriar(form) {
   const titulo = v("titulo"); if (!titulo) { toast("Descreva o ponto pendente.", true); return; }
   if (!v("tipoEvento")) { toast("Escolha o tipo de evento.", true); form.querySelector('[name="tipoEvento"]')?.focus(); return; }
   if (!intPodeCriar()) { toast("Só o Atendimento a Auditoria cria pendências internas.", true); return; }
+  const areas = INT_ETAPAS.filter((e) => e.k === "aud" || form.querySelector(`[name="area_${e.k}"]`)?.checked).map((e) => e.k);
   const id = novoId("i"), agora = new Date().toISOString();
-  const doc = { titulo: titulo.slice(0, 500), fundoNome: v("fundo").slice(0, 300) || null, tipoEvento: v("tipoEvento"), data: v("data") || null, urg: v("urg") || null,
+  const doc = { areas, titulo: titulo.slice(0, 500), fundoNome: v("fundo").slice(0, 300) || null, tipoEvento: v("tipoEvento"), data: v("data") || null, urg: v("urg") || null,
     criadoEm: agora, criadoPor: S.me?.id || null, pidId: S.int.novo?.pidId || null, etapas: {}, status: "aberta", coms: {},
-    log: { [novoId("l")]: { q: agora, u: S.me?.id || null, acao: "criou" } } };
+    log: { [novoId("l")]: { q: agora, u: S.me?.id || null, acao: "criou", areas } } };
   try {
     await S.db.doc("internas/" + id).set(doc);
     if (doc.pidId && S.pid.tarefas.has(doc.pidId)) await S.db.doc("pidTarefas/" + doc.pidId).update({ interna: id }).catch(() => {});
@@ -2457,8 +2525,11 @@ async function intCriar(form) {
 const INT_GRID = "minmax(200px,2fr) minmax(140px,1.2fr) 124px 92px 100px 112px 112px 112px 96px";
 function intLinhaHTML(t) {
   const u = PID_URG[t.urg], ab = S.int.open.has(t.id), cs = pidComs(t), atual = intEtapaAtual(t);
-  const checks = INT_ETAPAS.map((e, i) => {
-    const ok = !!(t.etapas && t.etapas[e.k] && t.etapas[e.k].em), pode = S.canWrite && (ok ? !INT_ETAPAS.slice(i + 1).some((x) => t.etapas && t.etapas[x.k] && t.etapas[x.k].em) : atual && atual.k === e.k);
+  const ET = intEtapas(t);
+  const checks = INT_ETAPAS.map((e) => {
+    const i = ET.findIndex((x) => x.k === e.k);
+    if (i < 0) return `<span class="int-ck na" title="Esta área não precisa atuar nesta pendência">Não envolvida</span>`;
+    const ok = !!(t.etapas && t.etapas[e.k] && t.etapas[e.k].em), pode = S.canWrite && (ok ? !ET.slice(i + 1).some((x) => t.etapas && t.etapas[x.k] && t.etapas[x.k].em) : atual && atual.k === e.k);
     return `<label class="int-ck${ok ? " ok" : atual && atual.k === e.k ? " vez" : ""}" title="${ok ? `Check por ${esc(pname(t.etapas[e.k].por))} em ${esc(dataHora(t.etapas[e.k].em))}` : atual && atual.k === e.k ? "Vez desta área" : "Aguardando a área anterior"}">
       <input type="checkbox" data-intck="${e.k}"${ok ? " checked" : ""}${pode ? "" : " disabled"} aria-label="Check ${esc(e.n)}"><span>${ok ? esc(dataHora(t.etapas[e.k].em)) : atual && atual.k === e.k ? "Vez desta área" : "—"}</span></label>`;
   }).join("");
@@ -2473,18 +2544,24 @@ function intLinhaHTML(t) {
     </div>
     ${ab ? `<div class="pid-mine-coms int-painel" data-intt="${esc(t.id)}" style="--minw:1120px"><div class="int-log"><div class="pid-coms-h">${ic("refresh", 13)}Log de atividade</div>
       ${intLog(t).map((x) => `<div class="int-log-l"><span class="mono">${esc(dataHora(x.q))}</span><span>${esc(intLogTxt(x))}</span><span class="hint">${esc(pname(x.u))}</span></div>`).join("")}</div>
+      ${intPodeCriar() && t.status !== "concluida" ? `<div class="int-areas"><b style="font-size:12px;color:var(--muted)">Áreas envolvidas:</b>${["cont", "dfs"].map((k) => { const feito = t.etapas && t.etapas[k] && t.etapas[k].em; return `<label${feito ? ' title="Já deu o check"' : ""}><input type="checkbox" data-intarea="${k}"${ET.some((x) => x.k === k) ? " checked" : ""}${feito ? " disabled" : ""}> ${INT_NOME[k].n}</label>`; }).join("")}<label class="fixo"><input type="checkbox" checked disabled> Atendimento</label></div>` : ""}
       ${intComsHTML(t)}
       ${S.canWrite && (t.criadoPor === S.me?.id || S.isOwner) ? `<div><button class="btn ghost sm" data-act="int-excluir" style="color:var(--late)">Excluir pendência</button></div>` : ""}</div>` : ""}`;
 }
 function intFormHTML() {
   const n = S.int.novo || {};
-  return `<form class="card cfg-card" id="intNova"><header><h2>Nova pendência</h2><p>Cadastre o ponto do auditor. A Contabilidade, depois DFs e por fim o Atendimento dão o check quando terminarem.</p></header>
+  return `<form class="card cfg-card" id="intNova"><header><h2>Nova pendência</h2><p>Cadastre o ponto do auditor e escolha as áreas que precisam atuar. Elas dão o check na ordem Contabilidade → DFs, e o Atendimento dá o último check ao enviar ao cliente.</p></header>
     <div class="form" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
       <label class="lbl" style="grid-column:1/-1">Ponto pendente<input class="in" name="titulo" required maxlength="500" value="${esc(n.titulo || "")}" placeholder="Ex.: Ajustar a nota de PDD conforme ponto do auditor"></label>
       <label class="lbl">Fundo<input class="in" name="fundo" maxlength="300" value="${esc(n.fundo || "")}" placeholder="Nome do fundo" autocomplete="off"></label>
       <label class="lbl">Tipo de evento<select class="in" name="tipoEvento" required><option value="">Escolha…</option>${INT_TIPOS.map((x) => `<option${n.tipoEvento === x ? " selected" : ""}>${esc(x)}</option>`).join("")}</select></label>
       <label class="lbl">Data<input class="in" type="date" name="data" value="${esc(n.data || hojeISO())}"></label>
       <label class="lbl">Urgência<select class="in" name="urg"><option value="">Sem urgência</option>${Object.entries(PID_URG).map(([k, x]) => `<option value="${k}"${n.urg === k ? " selected" : ""}>${x.n}</option>`).join("")}</select></label>
+      <div class="lbl" style="grid-column:1/-1">Áreas que precisam atuar (dão o check)<div class="int-areas">
+        <label><input type="checkbox" name="area_cont"${n.areas ? (n.areas.includes("cont") ? " checked" : "") : " checked"}> Contabilidade</label>
+        <label><input type="checkbox" name="area_dfs"${n.areas ? (n.areas.includes("dfs") ? " checked" : "") : " checked"}> DFs</label>
+        <label class="fixo"><input type="checkbox" checked disabled> Atendimento a Auditoria <small>sempre</small></label></div>
+        <small>Ex.: memória de cálculo que só a Contabilidade resolve → desmarque DFs.</small></div>
     </div>
     <div class="row"><button class="btn pri" type="submit">${ic("plus", 15)}Cadastrar pendência</button><button class="btn" type="button" data-act="int-novo-x">Cancelar</button></div></form>`;
 }
@@ -2497,8 +2574,10 @@ function renderInternas() {
     && (!qn || norm([t.titulo, t.fundoNome, t.tipoEvento, ...pidComs(t).map((c) => c.t)].join(" ")).includes(qn)))
     .sort(conc ? (a, b) => String(b.concluidaEm || "").localeCompare(String(a.concluidaEm || ""))
       : (a, b) => ((PID_URG[a.urg]?.o ?? 3) - (PID_URG[b.urg]?.o ?? 3)) || String(a.data || a.criadoEm || "").localeCompare(String(b.data || b.criadoEm || "")));
-  let h = `<section class="row between" style="align-items:flex-end"><div><h1>Pendências internas</h1><p class="sub-t">Pontos do auditor que dependem de outras áreas. Cada área dá o check quando termina a sua parte, nesta ordem: <b>Contabilidade → DFs → Atendimento a Auditoria</b>. Com os 3 checks, o ponto vai para Concluídos. O log mostra o dia e a hora de cada check.</p></div>
-    ${intPodeCriar() && !S.int.novo ? `<button class="btn pri" data-act="int-novo">${ic("plus", 15)}Nova pendência</button>` : S.canWrite && !intPodeCriar() ? `<span class="hint" style="max-width:260px">Só o Atendimento a Auditoria cadastra pendências. A área de cada pessoa é definida em Equipe.</span>` : ""}</section>
+  let h = `<section class="row between" style="align-items:flex-end"><div><h1>Pendências internas</h1><p class="sub-t">Pontos do auditor que dependem de outras áreas. Cada área envolvida dá o check quando termina a sua parte, nesta ordem: <b>Contabilidade → DFs → Atendimento a Auditoria</b>. Com todos os checks, o ponto vai para Concluídos. O log mostra o dia e a hora de cada check.</p></div>
+    <div class="row">${!S.int.rel ? `<button class="btn" data-act="int-rel">${ic("book", 15)}Relatório de pendências</button>` : ""}
+    ${intPodeCriar() && !S.int.novo ? `<button class="btn pri" data-act="int-novo">${ic("plus", 15)}Nova pendência</button>` : S.canWrite && !intPodeCriar() ? `<span class="hint" style="max-width:260px">Só o Atendimento a Auditoria cadastra pendências. A área de cada pessoa é definida em Equipe.</span>` : ""}</div></section>
+    ${S.int.rel ? intRelPainel() : ""}
     ${S.int.novo ? intFormHTML() : ""}
     <nav class="ptabs" aria-label="Situação"><button class="ptab${conc ? "" : " on"}" data-act="int-aba" data-k="abertas">Pendências<span class="n">${abertas.length}</span></button><button class="ptab${conc ? " on" : ""}" data-act="int-aba" data-k="concluidas">Concluídos<span class="n">${todas.length - abertas.length}</span></button></nav>
     <div class="filters">
@@ -2511,7 +2590,8 @@ function renderInternas() {
     <div class="tbl"><div class="grid-row grid-head" style="grid-template-columns:${INT_GRID};--minw:1120px"><span>Ponto pendente</span><span>Fundo</span><span>Tipo de evento</span><span>Data</span><span>Urgência</span>${INT_ETAPAS.map((e) => `<span>${e.k === "aud" ? "Atendimento" : esc(e.n)}</span>`).join("")}<span></span></div>
     ${!S.int.carregado ? `<div class="empty">Carregando…</div>` : vis.length ? vis.slice(0, 300).map(intLinhaHTML).join("") : `<div class="empty">${base.length ? "Nada com esses filtros." : conc ? "Nenhum ponto concluído ainda." : "Nenhuma pendência. Use “Nova pendência” para cadastrar."}</div>`}</div></section>`;
   $("view").innerHTML = h;
-  resolveProfiles(todas.flatMap((t) => [t.criadoPor, ...Object.values(t.etapas || {}).map((x) => x && x.por), ...intLog(t).map((x) => x.u), ...pidComs(t).map((c) => c.u)]));
+  resolveProfiles(todas.flatMap((t) => [t.criadoPor, ...Object.values(t.etapas || {}).map((x) => x && x.por), ...intLog(t).map((x) => x.u), ...pidComs(t).map((c) => c.u)])
+    .concat(equipeIds(), Object.values(S.int.cfg?.lider || {})));
   if (S.int.foco) {
     const el = document.querySelector(`.int-row[data-intt="${CSS.escape(S.int.foco)}"]`); S.int.foco = null;
     if (el) { el.scrollIntoView({ block: "center" }); el.classList.add("foco"); setTimeout(() => el.classList.remove("foco"), 2400); }
@@ -2522,6 +2602,15 @@ async function intAcao(act, t) {
   const tid = t.closest("[data-intt]")?.dataset.intt;
   if (act === "int-novo") { S.int.novo = { foco: true }; return render(); }
   if (act === "int-novo-x") { S.int.novo = null; return render(); }
+  if (act === "int-rel") { S.int.rel = { areas: { cont: true, dfs: true, aud: false }, depois: true }; return render(); }
+  if (act === "int-rel-x") { S.int.rel = null; return render(); }
+  if (act === "int-rel-copiar") {
+    const txt = intRelTexto();
+    try { await navigator.clipboard.writeText(txt); toast("Texto copiado. Cole no grupo do Teams."); }
+    catch (e) { const ta = document.createElement("textarea"); ta.value = txt; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); toast("Texto copiado. Cole no grupo do Teams."); } catch (e2) { toast("Não consegui copiar: selecione o texto e copie.", true); } ta.remove(); }
+    return;
+  }
+  if (act === "int-rel-pdf") return intRelPdf();
   if (act === "int-aba") { S.int.aba = t.dataset.k; return render(); }
   if (act === "int-limpar") { S.int.f = { q: "", tipo: "", urg: "" }; return render(); }
   if (act === "int-abre" && tid) { S.int.open.has(tid) ? S.int.open.delete(tid) : S.int.open.add(tid); return render(); }
@@ -2541,13 +2630,20 @@ async function intAcao(act, t) {
     if (!intPodeCriar()) { toast("Só o Atendimento a Auditoria cria pendências internas.", true); return; }
     const mod = String(pt.modalidade || "").toUpperCase();
     const tipoEvento = mod === "EXERCICIO" ? "Exercício social" : mod.includes("LIQUIDACAO") ? "Liquidação" : mod.includes("TRANSFORMACAO") ? "Transformação" : mod.includes("TRANSFERENCIA") ? "Transferência" : mod.startsWith("EVENTO") ? "Evento" : "";
-    S.int.novo = { foco: true, pidId: pt.id, titulo: pt.titulo || "", fundo: pt.fundo || "", tipoEvento, urg: pt.urg || "", data: hojeISO() };
+    S.int.novo = { foco: true, areas: ["cont", "dfs", "aud"], pidId: pt.id, titulo: pt.titulo || "", fundo: pt.fundo || "", tipoEvento, urg: pt.urg || "", data: hojeISO() };
     S.int.aba = "abertas"; return go({ name: "internas" });
   }
 }
 document.addEventListener("change", (e) => {
   const t = e.target, id = t.closest?.("[data-intt]")?.dataset.intt;
   if (t.dataset?.intf) { S.int.f[t.dataset.intf] = t.value; return render(); }
+  if (t.dataset?.intrelarea && S.int.rel) { S.int.rel.areas[t.dataset.intrelarea] = t.checked; return render(); }
+  if (t.dataset?.intreldepois !== undefined && S.int.rel) { S.int.rel.depois = t.checked; return render(); }
+  if (t.dataset?.intlider) {
+    const k = t.dataset.intlider, v = t.value || null, ref = S.db.doc("config/internas");
+    (S.int.cfg ? ref.update({ lider: { [k]: v } }) : ref.set({ lider: { [k]: v } })).then(() => toast(`${INT_NOME[k].n}: ${v ? pname(v) : "sem responsável"}`), writeErr);
+    return;
+  }
   if (t.dataset?.pessoaarea) {
     const pid_ = t.dataset.pessoaarea, nome = AREAS_EQ.find(([k]) => k === t.value)?.[1];
     S.db.doc("pessoas/" + pid_).update({ area: t.value || null }).then(() => toast(nome ? `${pname(pid_)}: ${nome}` : "Área removida"), writeErr);
@@ -2556,6 +2652,12 @@ document.addEventListener("change", (e) => {
   if (!id) return;
   if (t.dataset.inturg !== undefined) return intSalvar(id, { urg: t.value || null }, t.value ? "Urgência " + PID_URG[t.value].n.toLowerCase() : "Urgência removida");
   if (t.dataset.intck) return intMarcar(id, t.dataset.intck, t.checked);
+  if (t.dataset.intarea) {
+    const x = S.int.itens.get(id); if (!x) return;
+    const cur = intEtapas(x).map((e) => e.k), k = t.dataset.intarea;
+    const areas = INT_ETAPAS.map((e) => e.k).filter((a) => a === "aud" || (a === k ? t.checked : cur.includes(a)));
+    return intSalvar(id, { areas, log: { [novoId("l")]: { q: new Date().toISOString(), u: S.me?.id || null, acao: "areas", areas } } }, `${INT_NOME[k].n} ${t.checked ? "incluída" : "retirada"} nesta pendência`);
+  }
 });
 document.addEventListener("input", (e) => {
   const t = e.target;
