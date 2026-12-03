@@ -156,17 +156,21 @@ Como funciona:
 
 Para os pontos do auditor que dependem de outras áreas, em vez do grupo no Teams.
 
-- **Nova pendência** (só o Atendimento a Auditoria e o dono): ponto pendente, fundo (texto livre), **tipo de evento** (Exercício social, Liquidação, Transformação, Transferência ou Evento), detalhes, urgência e prazo interno. Também dá para criar a partir de uma tarefa do Portal ID, com o botão **Enviar às áreas**, que já vem preenchido.
-- **Sem responsável por pessoa**: a pendência é da **área** da etapa em que está. A área de cada pessoa é definida em **Equipe**. Quem não tem área definida não cria pendências e não as vê em Minhas pendências.
-- **Três checks, em ordem**:
-  1. A **Contabilidade** resolve e dá o check.
-  2. **DFs** refaz o Draft e dá o check.
-  3. O **Atendimento a Auditoria** envia ao cliente e dá o último check.
-  - Com os 3 checks, a pendência vai para **Concluídos**, e a tarefa do Portal ID de origem também é concluída.
-- A tela **Em aberto** separa as pendências por etapa: "Com a Contabilidade", "Com DFs" e "Com o Atendimento". Os filtros são por área ("Esperando a minha área"), tipo de evento e urgência. Cada check registra quem deu e quando. **Desfazer último check** volta uma etapa.
-- Comentários entre as áreas ficam na própria pendência.
-- **Minhas pendências** mostra o que espera a área da pessoa, com o botão de check e os comentários na mesma linha.
-- Os dados ficam na coleção `internas`.
+- **Nova pendência** (só o Atendimento a Auditoria e o dono). Campos:
+  - ponto pendente;
+  - fundo (texto livre);
+  - **tipo de evento** (Exercício social, Liquidação, Transformação, Transferência ou Evento);
+  - **data** (vem com a data de hoje);
+  - urgência.
+  - Também dá para criar a partir de uma tarefa do Portal ID, com o botão **Enviar às áreas**.
+- **Uma lista só, "Pendências"**, sem divisão por setor. Cada linha tem o ponto, o fundo, o tipo de evento, a data, a urgência e três caixas de **Check**: Contabilidade, DFs e Atendimento.
+  - Ao marcar, aparece a data e a hora do check logo abaixo da caixa.
+  - Os checks seguem a ordem Contabilidade → DFs → Atendimento. A próxima caixa só libera depois da anterior.
+  - Só o último check dado pode ser desmarcado.
+  - Com os 3 checks, o ponto vai para **Concluídos**, e a tarefa do Portal ID de origem também é concluída.
+- O botão **Log** abre o **log de atividade** com dia e hora de cada evento: cadastro, check de cada área (com quem deu), check desmarcado e conclusão. Abre também os comentários entre as áreas.
+- **Minhas pendências** mostra o que espera a área da pessoa, com o botão de check e os comentários na mesma linha. A área de cada pessoa é definida em **Equipe**.
+- Os dados ficam na coleção `internas`. O log fica em `log` e os comentários em `coms`, ambos guardados por chave para que nada se perca quando duas pessoas mexem ao mesmo tempo.
 
 ## Configurações e barra lateral
 
