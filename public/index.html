@@ -1515,6 +1515,7 @@ async function pidReceber(dados, alvo) {
   if (!ciclos.length) { toast("O arquivo não tem dados do Portal ID.", true); pidAvisa(alvo, "erro", "nenhum fundo recebido."); return; }
   if (!window.pbc || !S.canWrite) { toast("Só contribuidores e o dono atualizam o Portal ID.", true); pidAvisa(alvo, "erro", "seu usuário no Denver PBC não pode gravar."); return; }
   const inicio = new Date().toISOString(), tot = { tarefas: 0, concluidasAuto: 0 };
+  S.pid.bruto = dados; // última leitura completa, só nesta aba (botão "Baixar a leitura do portal")
   S.pid.rec = { rodando: true, feito: 0, total: ciclos.length, erro: "" };
   if (S.view.name !== "portalid") go({ name: "portalid" }); else render();
   try {
@@ -1585,7 +1586,8 @@ function renderPortalId() {
         <li>No portal, clique no favorito <b>Enviar ao Denver PBC</b>. Ele lê o portal (cerca de 1 minuto), abre esta aba e coloca na caixa de entrada só o que é novo e foi enviado por terceiros.</li>
       </ol></details>
     <div class="row"><a class="btn pri" href="${PORTAL_ID}/#/portal/meus-fundos" target="_blank" rel="noopener">${ic("refresh", 15)}Abrir o portal para buscar ↗</a>
-      <label class="btn" style="cursor:pointer">${ic("upload", 15)}Importar arquivo .json<input type="file" accept="application/json,.json" data-pidarq hidden></label></div>
+      <label class="btn" style="cursor:pointer">${ic("upload", 15)}Importar arquivo .json<input type="file" accept="application/json,.json" data-pidarq hidden></label>
+      ${S.pid.bruto ? `<button class="btn" data-act="pid-bruto" title="Baixa os dados que o favorito acabou de ler no portal, como o portal entregou">${ic("db", 15)}Baixar a leitura do portal (.json)</button>` : ""}</div>
   </section>
   <nav class="ptabs" aria-label="Situação das tarefas">
     <button class="ptab${conc ? "" : " on"}" data-act="pid-aba" data-k="entrada">Caixa de entrada<span class="n">${abertas.length}</span></button>
@@ -2031,6 +2033,13 @@ document.addEventListener("click", async (e) => {
     if (act === "pid-sel-limpar") { P_.sel.clear(); return render(); }
     if (act === "pid-limpar") { P_.f = { q: "", tipo: "", resp: "", aud: "", mes: "", mod: "", ana: "", urg: "", ord: P_.f.ord }; return render(); }
     if (act === "pid-com-add" && tid) return pidComentar(tid);
+    if (act === "pid-bruto" && P_.bruto) {
+      const a = document.createElement("a"), d = P_.bruto;
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 1)], { type: "application/json" }));
+      a.download = "portal-id-leitura-" + String(d.extraidoEm || new Date().toISOString()).slice(0, 10) + ".json";
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      return toast("Arquivo salvo em Downloads");
+    }
     if (act === "pid-com-toggle" && tid) { if (P_.mineOpen.has(tid)) P_.mineOpen.delete(tid); else { P_.mineOpen.add(tid); P_.focoCom = tid; } return render(); }
     if (act === "pid-com-del" && tid) { if (!confirm("Apagar este comentário?")) return; return pidSalvar([tid], { coms: { [t.dataset.cid]: null } }, () => "Comentário apagado"); }
     if (act === "pid-abrir" && tid) {
