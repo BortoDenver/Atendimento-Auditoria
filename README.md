@@ -156,16 +156,16 @@ Como funciona:
 
 Para os pontos do auditor que dependem de outras áreas, em vez do grupo no Teams.
 
-- **Nova pendência**: ponto pendente, fundo, detalhes, urgência, prazo interno e um responsável por área. Também dá para criar a partir de uma tarefa do Portal ID, com o botão **Enviar às áreas**, que já vem preenchido.
+- **Nova pendência** (só o Atendimento a Auditoria e o dono): ponto pendente, fundo (texto livre), **tipo de evento** (Exercício social, Liquidação, Transformação, Transferência ou Evento), detalhes, urgência e prazo interno. Também dá para criar a partir de uma tarefa do Portal ID, com o botão **Enviar às áreas**, que já vem preenchido.
+- **Sem responsável por pessoa**: a pendência é da **área** da etapa em que está. A área de cada pessoa é definida em **Equipe**. Quem não tem área definida não cria pendências e não as vê em Minhas pendências.
 - **Três checks, em ordem**:
   1. A **Contabilidade** resolve e dá o check.
   2. **DFs** refaz o Draft e dá o check.
   3. O **Atendimento a Auditoria** envia ao cliente e dá o último check.
   - Com os 3 checks, a pendência vai para **Concluídos**, e a tarefa do Portal ID de origem também é concluída.
-- A tela **Em aberto** separa as pendências por etapa: "Com a Contabilidade", "Com DFs" e "Com o Atendimento". Cada check registra quem deu e quando. **Desfazer último check** volta uma etapa.
+- A tela **Em aberto** separa as pendências por etapa: "Com a Contabilidade", "Com DFs" e "Com o Atendimento". Os filtros são por área ("Esperando a minha área"), tipo de evento e urgência. Cada check registra quem deu e quando. **Desfazer último check** volta uma etapa.
 - Comentários entre as áreas ficam na própria pendência.
-- **Minhas pendências** mostra o que espera o check de cada pessoa, com o botão de check e os comentários na mesma linha.
-- **Equipe**: defina a área de cada pessoa (Contabilidade, DFs ou Atendimento a Auditoria). As pessoas da área aparecem primeiro na escolha de responsável.
+- **Minhas pendências** mostra o que espera a área da pessoa, com o botão de check e os comentários na mesma linha.
 - Os dados ficam na coleção `internas`.
 
 ## Configurações e barra lateral
