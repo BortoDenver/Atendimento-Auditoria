@@ -313,6 +313,25 @@ h2 { margin: 0; font-size: 15px; font-weight: 700; }
 .pid-com-t { overflow-wrap: anywhere; white-space: pre-wrap; }
 .pid-com-add { display: flex; gap: 6px; }
 .pid-mine-acts { display: flex; flex-direction: column; gap: 5px; align-items: stretch; }
+/* Pendências internas */
+.int-card { display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 14px; padding: 14px 16px; border-top: 1px solid var(--line-2); border-left: 4px solid transparent; align-items: start; }
+.card > .int-card:first-child { border-top: none; }
+.int-card.urg-alta { border-left-color: var(--late); } .int-card.urg-media { border-left-color: var(--warn); } .int-card.urg-baixa { border-left-color: var(--info); }
+.int-card.feita { opacity: .85; }
+.int-card.foco { animation: foco 2.4s ease-out; }
+.int-steps { display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px; }
+.int-step { flex: 1 1 180px; display: flex; gap: 9px; align-items: flex-start; padding: 9px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); min-width: 0; }
+.int-step.atual { border-color: var(--sc); box-shadow: inset 0 0 0 1px var(--sc); background: color-mix(in srgb, var(--sc) 7%, var(--surface)); }
+.int-step.ok { background: var(--ok-bg); border-color: color-mix(in srgb, var(--ok) 35%, var(--line)); }
+.int-n { width: 24px; height: 24px; border-radius: 50%; flex: none; display: inline-grid; place-items: center; font: 600 12px var(--mono); background: var(--line-2); color: var(--muted); }
+.int-step.atual .int-n { background: var(--sc); color: #fff; } .int-step.ok .int-n { background: var(--ok); color: #fff; }
+.int-sd { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.int-sd b { font-size: 13px; } .int-sd small { font-size: 11.5px; color: var(--muted); overflow-wrap: anywhere; }
+.int-step.ok .int-sd small { color: var(--ok); }
+.int-sd select { padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); font-size: 12px; width: 100%; }
+.int-seta { align-self: center; color: var(--muted); font-size: 18px; }
+.int-card .pid-acts .btn.pri { white-space: normal; text-align: left; }
+@media (max-width: 760px) { .int-card { grid-template-columns: minmax(0, 1fr); } .int-seta { display: none; } }
 .pid-mine-coms { min-width: var(--minw, 980px); padding: 4px 14px 14px 14px; background: var(--surface-2); border-bottom: 1px solid var(--line); }
 .pid-mine-coms .pid-coms { background: var(--surface); margin-top: 0; }
 .pid-com-add input { flex: 1; min-width: 0; padding: 6px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); font-size: 13px; }
@@ -659,6 +678,7 @@ const ICONES = {
   down: '<path d="m6 9 6 6 6-6"/>',
   ok: '<path d="m5 12 5 5 9-10"/>',
   shield: '<path d="M12 3 4 6v6c0 5 3.4 8.3 8 9 4.6-.7 8-4 8-9V6z"/>',
+  fluxo: '<circle cx="5" cy="12" r="2.5"/><circle cx="12" cy="12" r="2.5"/><circle cx="19" cy="12" r="2.5"/><path d="M7.5 12h2M14.5 12h2"/>',
   portal: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 13h8M8 16h5"/>',
 };
 const ic = (n, s) => `<svg class="ic" width="${s || 16}" height="${s || 16}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[n] || ""}</svg>`;
@@ -680,6 +700,7 @@ const S = {
   db: null, user: null, me: null, canWrite: true, loaded: false, timedOut: false, isOwner: false, carga: null, importando: null,
   fundos: new Map(), pessoas: [], profiles: {},
   view: { name: "home" }, filters: {}, sel: new Set(), selEntrega: "", closed: new Set(["done"]), openSub: new Set(), showDone: new Set(), ctl: new Map(), cofre: null, cofreVer: new Set(), ctlTab: lsGet("aa.ctl") || "", ctlQ: "", ctlOpen: new Set(), ctlEdit: null, mcp: undefined, ckModelo: null, cxDocs: new Map(), cxSt: new Map(), cxSync: null, cxUnsub: null, cxCarregado: false, cxJanela: 30, cxFundosCache: new Map(), cxBusca: { rodando: false, log: {}, sel: { outlook: true, teams: true, slack: true }, desde: "ultima" }, cxF: { canal: "", origem: "", fundo: false, tratadas: false, auto: false, q: "" }, cxOpen: new Set(), cxVinc: null, showSent: false, tab: "docs", hist: null, histUnsub: null,
+  int: { itens: new Map(), carregado: false, unsub: null, aba: "abertas", f: { q: "", resp: "", urg: "" }, novo: null, rasc: {}, foco: null, focoCom: null, closed: new Set(), mineOpen: new Set() },
   pid: { tarefas: new Map(), fundos: new Map(), info: null, carregado: false, unsub: null, rec: null, aba: "entrada", open: new Set(), sel: new Set(), f: { q: "", tipo: "", resp: "", aud: "", mes: "", mod: "", ana: "", urg: "", ord: "" }, rasc: {}, foco: null, mineOpen: new Set() },
 };
 // o favorito do Portal ID abre a ferramenta em /#portalid
@@ -757,8 +778,9 @@ function renderInner() {
   if (!S.loaded) { el.innerHTML = `<div class="card pad" style="color:var(--muted)">${S.timedOut ? "Os dados estão demorando para responder. Eles aparecem aqui assim que chegarem." : "Carregando os fundos…"}</div>`; return; }
   const q = $("q").value.trim();
   if (v.name === "config") return renderConfig();
-  if (q && v.name !== "fund" && v.name !== "caixa" && v.name !== "controles" && v.name !== "portalid") return renderBusca(q);
+  if (q && v.name !== "fund" && v.name !== "caixa" && v.name !== "controles" && v.name !== "portalid" && v.name !== "internas") return renderBusca(q);
   if (v.name === "portalid") return renderPortalId();
+  if (v.name === "internas") return renderInternas();
   if (v.name === "home") return renderHome();
   if (v.name === "board") return renderBoard();
   if (v.name === "fund") return renderFund();
@@ -772,13 +794,14 @@ function crumbs(parts) { $("crumbs").innerHTML = parts.map((p, i) => (i === part
 function renderNav() {
   const v = S.view, fs = lista().filter(aberto);
   const cnt = (a, p) => fs.filter((f) => f.aba === a && (!p || f.pagina === p)).length;
-  const mine = S.me?.id ? fs.flatMap((f) => docsAbertos(f)).filter((d) => d.resp === S.me.id).length + pidAbertas().filter((t) => t.resp === S.me.id).length : 0;
+  const mine = S.me?.id ? fs.flatMap((f) => docsAbertos(f)).filter((d) => d.resp === S.me.id).length + pidAbertas().filter((t) => t.resp === S.me.id).length + intAbertas().filter((t) => intRespAtual(t) === S.me.id).length : 0;
   const on = (c) => (c ? " on" : "");
   let h = `<div class="brand"><div class="logo">D</div><div><b>Denver PBC</b><span>Atendimento a Auditoria</span></div></div>
   <div class="nav-sec">
     <button class="nl${on(v.name === "home")}" data-go="home"><span class="lab">${ic("home")}Visão geral</span></button>
     <button class="nl${on(v.name === "caixa")}" data-go="caixa"><span class="lab">${ic("inbox")}Caixa de entrada</span><span class="n">${cxLista().filter((m) => !cxStatus(m) && !m.auto).length || ""}</span></button>
     <button class="nl${on(v.name === "portalid")}" data-go="portalid"><span class="lab">${ic("portal")}Portal ID</span><span class="n">${pidAbertas().length || ""}</span></button>
+    <button class="nl${on(v.name === "internas")}" data-go="internas"><span class="lab">${ic("fluxo")}Pendências internas</span><span class="n">${intAbertas().length || ""}</span></button>
     <button class="nl${on(v.name === "controles")}" data-go="controles"><span class="lab">${ic("book")}Controles internos</span></button>
     <button class="nl${on(v.name === "mine")}" data-go="mine"><span class="lab">${ic("check")}Minhas pendências</span><span class="n">${mine || ""}</span></button>
     <button class="nl${on(v.name === "team")}" data-go="team"><span class="lab">${ic("users")}Equipe</span><span class="n">${S.pessoas.length || ""}</span></button>
@@ -1635,6 +1658,8 @@ function renderPortalId() {
         <label class="pid-campo"><span>Prazo interno</span><input type="date" data-pidprazo value="${esc(t.prazo || "")}" aria-label="Prazo interno"${S.canWrite ? "" : " disabled"}></label>
         ${pz ? `<span class="chip ${pz.c}" style="align-self:flex-start">${esc(pz.txt)}</span>` : ""}
         ${S.canWrite ? (conc ? `<button class="btn sm" data-act="pid-reabrir">Reabrir</button>` : `<button class="btn sm okb" data-act="pid-concluir">✓ Concluir</button>`) : ""}
+        ${t.interna && S.int.itens.has(t.interna) ? (() => { const x = S.int.itens.get(t.interna), e = intEtapaAtual(x); return `<button class="btn sm" data-act="int-de-pid" title="Abrir a pendência interna">${ic("fluxo", 14)}${e ? "Interna: com " + esc(e.n) : "Interna concluída"}</button>`; })()
+          : S.canWrite && !conc ? `<button class="btn sm" data-act="int-de-pid" title="Cria uma pendência interna (Contabilidade → DFs → Atendimento) a partir desta tarefa">${ic("fluxo", 14)}Enviar às áreas</button>` : ""}
       </div>
     </article>`;
   }
@@ -1857,6 +1882,18 @@ function renderMine() {
   const ids = [...new Set(equipeIds().concat(S.me?.id ? [S.me.id] : []))];
   const mine = all.filter((d) => (who === "none" ? !d.resp : d.resp === who));
   const pidAb = pidAbertas(), pidMine = pidAb.filter((t) => (who === "none" ? !t.resp : t.resp === who)).sort(pidPrioridade);
+  const intAb = intAbertas(), intMine = intAb.filter((t) => (who === "none" ? !intRespAtual(t) : intRespAtual(t) === who)).sort(pidPrioridade);
+  const gi = "minmax(240px,2fr) minmax(170px,1.2fr) 150px 96px 150px 190px";
+  const secInt = `<section style="display:flex;flex-direction:column;gap:8px"><h2 class="row"><span class="g-dot" style="background:#0f7d71"></span>Pendências internas <span class="mono" style="font-weight:400;font-size:12px;color:var(--muted)">${intMine.length}</span><span class="hint" style="font-weight:400">esperando o check desta pessoa</span></h2>
+    <div class="card tbl" style="border-top:1px solid var(--line)"><div class="grid-row grid-head" style="grid-template-columns:${gi};--minw:1040px"><span>Pendência</span><span>Fundo</span><span>Etapa</span><span>Urgência</span><span>Prazo interno</span><span></span></div>
+    ${intMine.length ? intMine.slice(0, 300).map((t) => { const e = intEtapaAtual(t), u = PID_URG[t.urg], pz = pidPrazo(t), cs = pidComs(t), ab = S.int.mineOpen.has(t.id);
+      return `<div class="grid-row item" style="grid-template-columns:${gi};--minw:1040px" data-act="int-abrir" data-intt="${esc(t.id)}" tabindex="0" title="Abrir em Pendências internas">
+        <span class="doc-name">${esc(t.titulo)}</span><span><b style="font-weight:500">${esc(t.fundoNome || "—")}</b></span>
+        <span><span class="chip" style="background:color-mix(in srgb, ${e.c} 15%, transparent);color:${e.c}">${esc(e.n)}</span></span>
+        <span>${u ? `<span class="chip ${u.c}">${u.n}</span>` : "—"}</span>
+        <span>${pz ? `<span class="chip ${pz.c}">${esc(pz.txt)}</span>` : "—"}</span>
+        <span class="pid-mine-acts">${S.canWrite ? `<button class="btn sm pri" data-act="int-check">${ic("ok", 13)}Check: ${esc(e.acao)}</button>` : ""}<button class="btn sm${ab ? " pri" : ""}" data-act="int-com-toggle">${ic("book", 13)}${ab ? "Fechar" : "Comentar"}${cs.length ? ` (${cs.length})` : ""}</button></span></div>
+        ${ab ? `<div class="pid-mine-coms" data-intt="${esc(t.id)}" style="--minw:1040px">${t.descricao ? `<div class="cx-txt full" style="margin-bottom:8px">${linkify(t.descricao)}</div>` : ""}${intComsHTML(t)}</div>` : ""}`; }).join("") : `<div class="empty">${S.int.carregado ? "Nenhuma pendência interna esperando esta pessoa." : "Carregando…"}</div>`}</div></section>`;
   const late = mine.filter((d) => -diasAte(d.pedidoEm) > 7).sort((a, b) => (a.pedidoEm || "").localeCompare(b.pedidoEm || ""));
   const rec = mine.filter((d) => !(-diasAte(d.pedidoEm) > 7));
   const sec = (t, c, rows) => `<section style="display:flex;flex-direction:column;gap:8px"><h2 class="row"><span class="g-dot" style="background:${c}"></span>${t} <span class="mono" style="font-weight:400;font-size:12px;color:var(--muted)">${rows.length}</span></h2>
@@ -1876,13 +1913,15 @@ function renderMine() {
         <span class="pid-mine-acts"><button class="btn sm${S.pid.mineOpen.has(t.id) ? " pri" : ""}" data-act="pid-com-toggle" aria-expanded="${S.pid.mineOpen.has(t.id)}">${ic("book", 13)}${S.pid.mineOpen.has(t.id) ? "Fechar" : "Comentar"}${cs.length ? ` (${cs.length})` : ""}</button>${S.canWrite ? `<button class="btn sm okb" data-act="pid-concluir">✓ Concluir</button>` : ""}</span></div>
         ${S.pid.mineOpen.has(t.id) ? `<div class="pid-mine-coms" data-pidt="${esc(t.id)}" style="--minw:1060px">${t.texto ? `<div class="cx-txt full" style="margin-bottom:8px">${t.autor ? `<b>${esc(t.autor)}:</b> ` : ""}${esc(t.texto)}</div>` : ""}${pidComsHTML(t)}</div>` : ""}`; }).join("") : `<div class="empty">${S.pid.carregado ? "Nenhuma tarefa do Portal ID com esta pessoa." : "Carregando…"}</div>`}</div></section>`;
   $("view").innerHTML = `<section><h1>Minhas pendências</h1><p class="sub-t">O que está com cada pessoa: tarefas do Portal ID e pedidos do auditor, em todos os administradores e páginas. Itens concluídos ficam fora.</p></section>
-    <div class="row" role="tablist" aria-label="Responsável">${ids.map((id) => `<button class="btn${id === who ? " pri" : ""}" style="display:inline-flex;align-items:center;gap:8px;border-radius:999px" data-go="mine" data-who="${esc(id)}">${avatar(id)}${esc(pname(id))}${id === S.me?.id ? " (você)" : ""}<span class="mono" style="font-size:12px">${all.filter((d) => d.resp === id).length + pidAb.filter((t) => t.resp === id).length}</span></button>`).join("")}
-      <button class="btn${who === "none" ? " pri" : ""}" style="border-radius:999px" data-go="mine" data-who="none">Sem responsável <span class="mono" style="font-size:12px">${all.filter((d) => !d.resp).length + pidAb.filter((t) => !t.resp).length}</span></button></div>
+    <div class="row" role="tablist" aria-label="Responsável">${ids.map((id) => `<button class="btn${id === who ? " pri" : ""}" style="display:inline-flex;align-items:center;gap:8px;border-radius:999px" data-go="mine" data-who="${esc(id)}">${avatar(id)}${esc(pname(id))}${id === S.me?.id ? " (você)" : ""}<span class="mono" style="font-size:12px">${all.filter((d) => d.resp === id).length + pidAb.filter((t) => t.resp === id).length + intAb.filter((t) => intRespAtual(t) === id).length}</span></button>`).join("")}
+      <button class="btn${who === "none" ? " pri" : ""}" style="border-radius:999px" data-go="mine" data-who="none">Sem responsável <span class="mono" style="font-size:12px">${all.filter((d) => !d.resp).length + pidAb.filter((t) => !t.resp).length + intAb.filter((t) => !intRespAtual(t)).length}</span></button></div>
     ${!equipeIds().length ? `<div class="notice">Cadastre a equipe em <button class="btn ghost" data-go="team">Equipe</button> para poder atribuir subitens a cada pessoa.</div>` : ""}
+    ${secInt}
     ${secPid}
     <h2 style="margin-top:6px">Pedidos do auditor (subitens dos fundos)</h2>
     ${sec("Abertos há mais de 7 dias", "var(--late)", late)}${sec("Recentes", "var(--info)", rec)}`;
-  resolveProfiles(ids.concat(pidMine.flatMap((t) => pidComs(t).map((c) => c.u))));
+  resolveProfiles(ids.concat(pidMine.flatMap((t) => pidComs(t).map((c) => c.u)), intMine.flatMap((t) => pidComs(t).map((c) => c.u))));
+  if (S.int.focoCom) { const el = document.querySelector(`.pid-mine-coms[data-intt="${CSS.escape(S.int.focoCom)}"] [data-intcom]`); S.int.focoCom = null; if (el) el.focus(); }
   if (S.pid.focoCom) { const el = document.querySelector(`.pid-mine-coms[data-pidt="${CSS.escape(S.pid.focoCom)}"] [data-pidcom]`); S.pid.focoCom = null; if (el) el.focus(); }
 }
 
@@ -1890,12 +1929,12 @@ function renderMine() {
 function renderTeam() {
   crumbs(["Equipe"]);
   const fs = lista().filter(aberto), all = fs.flatMap((f) => docsAbertos(f));
-  $("view").innerHTML = `<section><h1>Equipe</h1><p class="sub-t">Pessoas que podem ser responsáveis por subitens. Busque pelo nome ou e-mail de alguém que já tem acesso à ferramenta.</p>
+  $("view").innerHTML = `<section><h1>Equipe</h1><p class="sub-t">Pessoas que podem ser responsáveis por subitens e pendências internas. Defina a área de cada pessoa: ela aparece primeiro na escolha de responsável da sua área.</p>
       ${window.pbc && S.isOwner ? `<div class="row" style="margin-top:10px"><button class="btn pri" data-go="config" data-sec="equipe" data-novo="1">${ic("plus", 15)}Cadastrar novo usuário</button><button class="btn" data-go="config" data-sec="equipe">Gerenciar acessos</button></div>` : ""}</section>
     ${S.canWrite ? `<div class="card pad" style="display:flex;flex-direction:column;gap:8px;max-width:560px"><label for="tSearch" style="font-weight:600;font-size:13px">Adicionar pessoa</label>
       <input id="tSearch" placeholder="Digite um nome" autocomplete="off" style="padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface)"><div id="tHits" style="display:flex;flex-direction:column;gap:4px"></div></div>` : ""}
     <div class="card" style="max-width:760px">${S.pessoas.length ? S.pessoas.map((p) => `<div class="row between" style="padding:10px 14px;border-bottom:1px solid var(--line-2)"><span class="person">${avatar(p.id, 28)}<b style="font-weight:500">${esc(pname(p.id))}</b></span>
-      <span class="row"><span style="font-size:12.5px;color:var(--muted)">${all.filter((d) => d.resp === p.id).length} subitens pendentes</span>${S.canWrite ? `<button class="btn" data-act="rm-person" data-id="${esc(p.id)}">Remover</button>` : ""}</span></div>`).join("") : `<div class="empty">Ninguém cadastrado ainda.</div>`}</div>`;
+      <span class="row"><select data-pessoaarea="${esc(p.id)}" aria-label="Área de ${esc(pname(p.id))}" style="padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);font-size:12.5px"${S.canWrite ? "" : " disabled"}><option value="">Área não definida</option>${AREAS_EQ.map(([k, n]) => `<option value="${k}"${p.area === k ? " selected" : ""}>${n}</option>`).join("")}</select><span style="font-size:12.5px;color:var(--muted)">${all.filter((d) => d.resp === p.id).length} subitens pendentes</span>${S.canWrite ? `<button class="btn" data-act="rm-person" data-id="${esc(p.id)}">Remover</button>` : ""}</span></div>`).join("") : `<div class="empty">Ninguém cadastrado ainda.</div>`}</div>`;
   resolveProfiles(equipeIds());
 }
 
@@ -2021,6 +2060,7 @@ document.addEventListener("click", async (e) => {
   if (t.dataset.tab) { S.tab = t.dataset.tab; return render(); }
   const act = t.dataset.act, f = S.fundos.get(S.view.id);
   if (act && CFG_ACOES[act]) return CFG_ACOES[act](t, e);
+  if (act && act.startsWith("int-")) return intAcao(act, t);
   if (act && act.startsWith("pid-")) {
     const P_ = S.pid, tid = t.closest("[data-pidt]")?.dataset.pidt;
     if (act === "pid-fav") { e.preventDefault(); toast("Arraste este botão para a barra de favoritos e use-o com o portal da ID aberto."); return; }
@@ -2300,6 +2340,221 @@ $("me").addEventListener("click", (e) => {
   m.querySelector("button")?.focus();
 });
 document.addEventListener("click", (e) => { if (!e.target.closest(".umenu")) fechaMenu(); });
+
+// ---------------- Pendências internas ----------------
+// Fluxo entre áreas: o Atendimento a Auditoria registra o ponto pendente; a Contabilidade resolve e dá o check;
+// depois DFs refaz o Draft e dá o check; por fim o Atendimento envia ao cliente e dá o último check → Concluídos.
+// Coleção "internas": {titulo, descricao, fundoId, fundoNome, cnpj, urg, prazo, criadoEm, criadoPor, pidId,
+//   resp: {cont, dfs, aud}, etapas: {cont|dfs|aud: {por, em}}, status: "aberta"|"concluida", concluidaEm, coms: {id: {u, q, t}}}
+const INT_ETAPAS = [
+  { k: "cont", n: "Contabilidade", fila: "Com a Contabilidade", acao: "Contabilidade resolveu", c: "#2f6fb0" },
+  { k: "dfs", n: "DFs", fila: "Com DFs (refazer o Draft)", acao: "DFs refez o Draft", c: "#6b4fc4" },
+  { k: "aud", n: "Atendimento a Auditoria", fila: "Com o Atendimento (enviar ao cliente)", acao: "Enviado ao cliente", c: "#0f7d71" }];
+const INT_NOME = Object.fromEntries(INT_ETAPAS.map((e) => [e.k, e]));
+const AREAS_EQ = [["cont", "Contabilidade"], ["dfs", "DFs"], ["aud", "Atendimento a Auditoria"]];
+const intLista = () => [...S.int.itens.values()];
+const intEtapaAtual = (t) => (t.status === "concluida" ? null : INT_ETAPAS.find((e) => !(t.etapas && t.etapas[e.k] && t.etapas[e.k].em)) || null);
+const intAbertas = () => intLista().filter((t) => t.status !== "concluida");
+const intRespAtual = (t) => { const e = intEtapaAtual(t); return e ? (t.resp && t.resp[e.k]) || null : null; };
+const areaDe = (id) => (S.pessoas.find((p) => p.id === id) || {}).area || "";
+function intAssinar() {
+  if (S.int.unsub || !S.db) return;
+  S.int.unsub = S.db.collection("internas").onSnapshot((snap) => {
+    S.int.itens = new Map(snap.docs.map((d) => [d.id, { ...d.data(), id: d.id }])); S.int.carregado = true;
+    if (["internas", "mine", "portalid"].includes(S.view.name)) render(); else renderNav();
+  }, () => { S.int.carregado = true; });
+}
+async function intSalvar(id, patch, msg) {
+  if (!S.canWrite) { toast("Seu usuário só pode visualizar.", true); return false; }
+  try { await serial("int:" + id, () => S.db.doc("internas/" + id).update(patch)); if (msg) toast(msg); return true; } catch (e) { writeErr(e); return false; }
+}
+function intRespOpts(area, v) {
+  const da = equipeIds().filter((id) => areaDe(id) === area), out = equipeIds().filter((id) => areaDe(id) !== area);
+  const op = (id) => `<option value="${esc(id)}"${id === v ? " selected" : ""}>${esc(pname(id))}</option>`;
+  return `<option value="">Sem responsável</option>${da.length ? `<optgroup label="${esc(INT_NOME[area].n)}">${da.map(op).join("")}</optgroup><optgroup label="Outras pessoas">${out.map(op).join("")}</optgroup>` : out.map(op).join("")}${v && !equipeIds().includes(v) ? op(v) : ""}`;
+}
+// comentários internos (mesmo formato do Portal ID)
+function intComsHTML(t) {
+  const coms = pidComs(t), rasc = S.int.rasc[t.id] || "";
+  return `<div class="pid-coms" aria-label="Comentários">
+    <div class="pid-coms-h">${ic("book", 13)}Comentários${coms.length ? ` <span class="mono">${coms.length}</span>` : ""}</div>
+    ${coms.map((c) => `<div class="pid-com">${avatar(c.u, 22)}<div><div class="pid-com-m"><b>${esc(pname(c.u))}</b><span>${esc(quando(c.q))}</span>${S.canWrite && c.u === S.me?.id ? `<button class="btn ghost sm" data-act="int-com-del" data-cid="${esc(c.id)}">Apagar</button>` : ""}</div><div class="pid-com-t">${linkify(c.t)}</div></div></div>`).join("")}
+    ${S.canWrite ? `<div class="pid-com-add"><input data-intcom data-k="intcom.${esc(t.id)}" value="${esc(rasc)}" maxlength="2000" placeholder="Escreva um comentário para as outras áreas" aria-label="Novo comentário"><button class="btn sm" data-act="int-com-add"${rasc.trim() ? "" : " disabled"}>Comentar</button></div>` : ""}
+  </div>`;
+}
+async function intComentar(id) {
+  const inp = document.querySelector(`[data-intt="${CSS.escape(id)}"] [data-intcom]`), txt = (inp ? inp.value : S.int.rasc[id] || "").trim();
+  if (!txt) { inp && inp.focus(); return; }
+  const cid = "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  delete S.int.rasc[id]; if (inp) inp.value = "";
+  await intSalvar(id, { coms: { [cid]: { u: S.me?.id || null, q: new Date().toISOString(), t: txt.slice(0, 2000) } } }, "Comentário salvo");
+}
+// check da etapa atual; o último check conclui a pendência
+async function intCheck(id) {
+  const t = S.int.itens.get(id), e = t && intEtapaAtual(t); if (!e) return;
+  const ult = e.k === "aud", agora = new Date().toISOString();
+  const patch = { etapas: { [e.k]: { por: S.me?.id || null, em: agora } } };
+  if (ult) Object.assign(patch, { status: "concluida", concluidaEm: agora });
+  const ok = await intSalvar(id, patch, ult ? "Pendência concluída: foi para Concluídos" : `Check de ${e.n}. Agora está com ${INT_ETAPAS[INT_ETAPAS.indexOf(e) + 1].n}.`);
+  if (ok && ult && t.pidId && S.pid.tarefas.has(t.pidId) && S.pid.tarefas.get(t.pidId).status !== "concluida")
+    pidSalvar([t.pidId], { status: "concluida", concluidaEm: agora, concluidaPor: S.me?.id || null, auto: "Concluída nas Pendências internas" }, () => "Tarefa do Portal ID também concluída");
+}
+// desfaz o último check dado (só o último, para manter a ordem das áreas)
+async function intDesfazer(id) {
+  const t = S.int.itens.get(id); if (!t) return;
+  const feitas = INT_ETAPAS.filter((e) => t.etapas && t.etapas[e.k] && t.etapas[e.k].em), e = feitas[feitas.length - 1]; if (!e) return;
+  if (!confirm(`Desfazer o check de ${e.n}?`)) return;
+  await intSalvar(id, { etapas: { [e.k]: { por: null, em: null } }, status: "aberta", concluidaEm: null }, `Check de ${e.n} desfeito`);
+}
+function intFundoDe(txt) {
+  const n = norm(txt); if (!n) return null;
+  return lista().find((f) => norm(f.nome) === n || norm(`${f.nome} — ${f.cnpj || ""}`) === n) || null;
+}
+async function intCriar(form) {
+  const v = (k) => form.querySelector(`[name="${k}"]`)?.value.trim() || "";
+  const titulo = v("titulo"); if (!titulo) { toast("Descreva o ponto pendente.", true); return; }
+  const fundoTxt = v("fundo"), f = intFundoDe(fundoTxt), id = "i" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const doc = { titulo: titulo.slice(0, 500), descricao: v("descricao").slice(0, 4000) || null, fundoId: f ? f.id : null, fundoNome: f ? f.nome : fundoTxt || null, cnpj: f ? f.cnpj || null : null,
+    urg: v("urg") || null, prazo: v("prazo") || null, criadoEm: new Date().toISOString(), criadoPor: S.me?.id || null, pidId: S.int.novo?.pidId || null,
+    resp: { cont: v("rcont") || null, dfs: v("rdfs") || null, aud: v("raud") || null }, etapas: {}, status: "aberta", coms: {} };
+  if (!S.canWrite) { toast("Seu usuário só pode visualizar.", true); return; }
+  try {
+    await S.db.doc("internas/" + id).set(doc);
+    if (doc.pidId && S.pid.tarefas.has(doc.pidId)) await S.db.doc("pidTarefas/" + doc.pidId).update({ interna: id }).catch(() => {});
+    S.int.novo = null; S.int.aba = "abertas"; toast("Pendência criada: está com a Contabilidade"); render();
+  } catch (e) { writeErr(e); }
+}
+function intCardHTML(t) {
+  const u = PID_URG[t.urg], pz = pidPrazo(t), atual = intEtapaAtual(t), feitas = INT_ETAPAS.filter((e) => t.etapas && t.etapas[e.k] && t.etapas[e.k].em);
+  const fund = t.fundoId && S.fundos.get(t.fundoId);
+  const steps = INT_ETAPAS.map((e, i) => {
+    const ok = t.etapas && t.etapas[e.k] && t.etapas[e.k].em, cur = atual && atual.k === e.k;
+    return `<div class="int-step${ok ? " ok" : cur ? " atual" : ""}" style="--sc:${e.c}"><span class="int-n">${ok ? ic("ok", 13) : i + 1}</span><div class="int-sd">
+      <b>${esc(e.n)}</b><small>${ok ? `${esc(pname(t.etapas[e.k].por))} · ${esc(quando(t.etapas[e.k].em))}` : cur ? "Aguardando o check" : "Depois"}</small>
+      <select data-intresp="${e.k}" aria-label="Responsável ${esc(e.n)}"${S.canWrite && !ok ? "" : " disabled"}>${intRespOpts(e.k, t.resp && t.resp[e.k])}</select></div></div>`;
+  }).join(`<span class="int-seta" aria-hidden="true">›</span>`);
+  return `<article class="int-card${u ? " urg-" + t.urg : ""}${t.status === "concluida" ? " feita" : ""}" data-intt="${esc(t.id)}">
+    <div style="min-width:0;display:flex;flex-direction:column;gap:8px">
+      <div class="cx-top">${u ? `<span class="chip ${u.c}">Urgência ${u.n.toLowerCase()}</span>` : ""}<b style="font-size:14.5px">${esc(t.titulo)}</b>
+        ${fund ? `<button class="chip info" data-fund="${esc(fund.id)}" title="Abrir o fundo">${esc(fund.nome)}</button>` : t.fundoNome ? `<span class="chip">${esc(t.fundoNome)}</span>` : ""}
+        ${t.pidId ? `<button class="chip" data-act="pid-abrir" data-pidt="${esc(t.pidId)}" title="Abrir a tarefa de origem no Portal ID">Portal ID</button>` : ""}</div>
+      ${t.descricao ? `<div class="cx-txt full">${linkify(t.descricao)}</div>` : ""}
+      <div class="int-steps">${steps}</div>
+      <div class="cx-top"><span>Aberta por ${esc(pname(t.criadoPor))} ${esc(quando(t.criadoEm))}</span>${t.status === "concluida" ? `<span>Concluída ${esc(quando(t.concluidaEm))}</span>` : ""}</div>
+      ${intComsHTML(t)}
+    </div>
+    <div class="pid-acts">
+      ${atual && S.canWrite ? `<button class="btn pri" data-act="int-check" style="--b:${atual.c}">${ic("ok", 15)}Check: ${esc(atual.acao)}</button>` : t.status === "concluida" ? `<span class="chip ok" style="align-self:flex-start">${ic("ok", 12)} 3 checks</span>` : ""}
+      <label class="pid-campo"><span>Urgência</span><select data-inturg class="urg-sel${u ? " " + u.c : ""}"${S.canWrite ? "" : " disabled"}><option value="">Sem urgência</option>${Object.entries(PID_URG).map(([k, x]) => `<option value="${k}"${t.urg === k ? " selected" : ""}>${x.n}</option>`).join("")}</select></label>
+      <label class="pid-campo"><span>Prazo interno</span><input type="date" data-intprazo value="${esc(t.prazo || "")}"${S.canWrite ? "" : " disabled"}></label>
+      ${pz ? `<span class="chip ${pz.c}" style="align-self:flex-start">${esc(pz.txt)}</span>` : ""}
+      ${S.canWrite && feitas.length ? `<button class="btn ghost sm" data-act="int-desfazer">Desfazer último check</button>` : ""}
+      ${S.canWrite && (t.criadoPor === S.me?.id || S.isOwner) ? `<button class="btn ghost sm" data-act="int-excluir" style="color:var(--late)">Excluir</button>` : ""}
+    </div></article>`;
+}
+function intFormHTML() {
+  const n = S.int.novo || {}, fundos = lista().filter(aberto);
+  return `<form class="card cfg-card" id="intNova"><header><h2>Nova pendência interna</h2><p>Descreva o ponto que o auditor pediu. Ela começa com a Contabilidade, depois vai para DFs e volta ao Atendimento para enviar ao cliente.</p></header>
+    <div class="form" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+      <label class="lbl" style="grid-column:1/-1">Ponto pendente<input class="in" name="titulo" required maxlength="500" value="${esc(n.titulo || "")}" placeholder="Ex.: Ajustar a nota de PDD conforme ponto do auditor"></label>
+      <label class="lbl">Fundo<input class="in" name="fundo" list="intFundos" value="${esc(n.fundo || "")}" placeholder="Digite o nome do fundo" autocomplete="off"><datalist id="intFundos">${fundos.map((f) => `<option value="${esc(f.nome)}">${esc(f.cnpj || "")} · ${esc(ABA_NOME(f.aba))}</option>`).join("")}</datalist></label>
+      <label class="lbl">Urgência<select class="in" name="urg"><option value="">Sem urgência</option>${Object.entries(PID_URG).map(([k, x]) => `<option value="${k}"${n.urg === k ? " selected" : ""}>${x.n}</option>`).join("")}</select></label>
+      <label class="lbl">Prazo interno<input class="in" type="date" name="prazo" value="${esc(n.prazo || "")}"></label>
+      <label class="lbl" style="grid-column:1/-1">Detalhes<textarea class="in" name="descricao" rows="3" maxlength="4000" placeholder="O que o auditor pediu, o que precisa ser feito, onde estão os arquivos…">${esc(n.descricao || "")}</textarea></label>
+      ${INT_ETAPAS.map((e) => `<label class="lbl">Responsável · ${esc(e.n)}<select class="in" name="r${e.k}">${intRespOpts(e.k, e.k === "aud" ? n.raud || S.me?.id : n["r" + e.k])}</select></label>`).join("")}
+    </div>
+    <div class="row"><button class="btn pri" type="submit">${ic("plus", 15)}Criar pendência</button><button class="btn" type="button" data-act="int-novo-x">Cancelar</button></div></form>`;
+}
+function renderInternas() {
+  crumbs(["Pendências internas", S.int.aba === "concluidas" ? "Concluídos" : "Em aberto"]);
+  intAssinar();
+  const F = S.int.f, qn = norm(F.q), conc = S.int.aba === "concluidas", todas = intLista(), abertas = todas.filter((t) => t.status !== "concluida");
+  const base = conc ? todas.filter((t) => t.status === "concluida") : abertas;
+  const vis = base.filter((t) => (!F.urg || (F.urg === "none" ? !t.urg : t.urg === F.urg))
+    && (!F.resp || (F.resp === "me" ? Object.values(t.resp || {}).includes(S.me?.id) : F.resp === "atual" ? intRespAtual(t) === S.me?.id : Object.values(t.resp || {}).includes(F.resp)))
+    && (!qn || norm([t.titulo, t.descricao, t.fundoNome, t.cnpj, ...pidComs(t).map((c) => c.t)].join(" ")).includes(qn)));
+  const minhaArea = areaDe(S.me?.id);
+  let h = `<section class="row between" style="align-items:flex-end"><div><h1>Pendências internas</h1><p class="sub-t">Pontos do auditor que dependem de outras áreas. Cada área dá o check quando termina a sua parte: <b>Contabilidade → DFs → Atendimento a Auditoria</b>. Com os 3 checks, a pendência vai para Concluídos.</p></div>
+    ${S.canWrite && !S.int.novo ? `<button class="btn pri" data-act="int-novo">${ic("plus", 15)}Nova pendência</button>` : ""}</section>
+    ${S.int.novo ? intFormHTML() : ""}
+    <nav class="ptabs" aria-label="Situação"><button class="ptab${conc ? "" : " on"}" data-act="int-aba" data-k="abertas">Em aberto<span class="n">${abertas.length}</span></button><button class="ptab${conc ? " on" : ""}" data-act="int-aba" data-k="concluidas">Concluídos<span class="n">${todas.length - abertas.length}</span></button></nav>
+    <div class="filters">
+      <input data-k="int.q" data-intq value="${esc(F.q)}" placeholder="Buscar pendência, fundo ou comentário" style="flex:1 1 240px" aria-label="Buscar">
+      <select data-intf="resp" aria-label="Responsável"><option value="">Todas as pessoas</option><option value="atual"${F.resp === "atual" ? " selected" : ""}>Esperando o meu check</option><option value="me"${F.resp === "me" ? " selected" : ""}>Em que sou responsável</option>${equipeIds().map((id) => `<option value="${esc(id)}"${F.resp === id ? " selected" : ""}>${esc(pname(id))}</option>`).join("")}</select>
+      <select data-intf="urg" aria-label="Urgência"><option value="">Todas as urgências</option>${Object.entries(PID_URG).map(([k, x]) => `<option value="${k}"${F.urg === k ? " selected" : ""}>Urgência ${x.n.toLowerCase()}</option>`).join("")}<option value="none"${F.urg === "none" ? " selected" : ""}>Sem urgência</option></select>
+      ${F.q || F.resp || F.urg ? `<button class="btn ghost sm" data-act="int-limpar">Limpar filtros</button>` : ""}
+    </div>`;
+  if (!S.int.carregado) h += `<div class="card empty">Carregando…</div>`;
+  else if (conc) {
+    const l = vis.sort((a, b) => String(b.concluidaEm || "").localeCompare(String(a.concluidaEm || "")));
+    h += l.length ? `<section class="card">${l.slice(0, 200).map(intCardHTML).join("")}</section>` : `<div class="card empty">Nenhuma pendência concluída${base.length ? " com esses filtros" : " ainda"}.</div>`;
+  } else {
+    for (const e of INT_ETAPAS) {
+      const l = vis.filter((t) => intEtapaAtual(t)?.k === e.k).sort(pidPrioridade), fechado = S.int.closed.has(e.k);
+      h += `<section class="card group"><button class="g-head" data-act="int-grupo" data-k="${e.k}" aria-expanded="${!fechado}"><span class="t"><span class="g-dot" style="background:${e.c}"></span><b>${esc(e.fila)}</b><span class="mono" style="color:var(--muted)">${l.length}</span>${minhaArea === e.k ? `<span class="chip info">sua área</span>` : ""}</span><span class="chev${fechado ? "" : " on"}">▶</span></button>
+        ${fechado ? "" : l.length ? l.map(intCardHTML).join("") : `<div class="empty" style="border-top:1px solid var(--line-2)">Nada com ${esc(e.n)} agora.</div>`}</section>`;
+    }
+  }
+  $("view").innerHTML = h;
+  resolveProfiles(todas.flatMap((t) => [t.criadoPor, ...Object.values(t.resp || {}), ...Object.values(t.etapas || {}).map((x) => x && x.por), ...pidComs(t).map((c) => c.u)]));
+  if (S.int.foco) {
+    const el = document.querySelector(`[data-intt="${CSS.escape(S.int.foco)}"]`); S.int.foco = null;
+    if (el) { el.scrollIntoView({ block: "center" }); el.classList.add("foco"); setTimeout(() => el.classList.remove("foco"), 2400); }
+  }
+  if (S.int.novo && S.int.novo.foco) { S.int.novo.foco = false; document.querySelector('#intNova [name="titulo"]')?.focus(); }
+}
+async function intAcao(act, t) {
+  const tid = t.closest("[data-intt]")?.dataset.intt;
+  if (act === "int-novo") { S.int.novo = { foco: true }; return render(); }
+  if (act === "int-novo-x") { S.int.novo = null; return render(); }
+  if (act === "int-aba") { S.int.aba = t.dataset.k; return render(); }
+  if (act === "int-limpar") { S.int.f = { q: "", resp: "", urg: "" }; return render(); }
+  if (act === "int-grupo") { const k = t.dataset.k; S.int.closed.has(k) ? S.int.closed.delete(k) : S.int.closed.add(k); return render(); }
+  if (act === "int-check" && tid) { t.disabled = true; return intCheck(tid); }
+  if (act === "int-desfazer" && tid) return intDesfazer(tid);
+  if (act === "int-com-add" && tid) return intComentar(tid);
+  if (act === "int-com-del" && tid) { if (!confirm("Apagar este comentário?")) return; return intSalvar(tid, { coms: { [t.dataset.cid]: null } }, "Comentário apagado"); }
+  if (act === "int-excluir" && tid) {
+    const x = S.int.itens.get(tid); if (!x || !confirm(`Excluir a pendência “${x.titulo}”? Não dá para desfazer.`)) return;
+    try { await S.db.doc("internas/" + tid).delete(); if (x.pidId && S.pid.tarefas.has(x.pidId)) S.db.doc("pidTarefas/" + x.pidId).update({ interna: null }).catch(() => {}); toast("Pendência excluída"); } catch (e) { writeErr(e); }
+    return;
+  }
+  if (act === "int-abrir" && tid) { const x = S.int.itens.get(tid); S.int.foco = tid; S.int.aba = x && x.status === "concluida" ? "concluidas" : "abertas"; S.int.f = { q: "", resp: "", urg: "" }; S.int.closed.clear(); $("q").value = ""; return go({ name: "internas" }); }
+  if (act === "int-com-toggle" && tid) { if (S.int.mineOpen.has(tid)) S.int.mineOpen.delete(tid); else { S.int.mineOpen.add(tid); S.int.focoCom = tid; } return render(); }
+  if (act === "int-de-pid") {
+    const pt = pidLista().find((x) => x.id === t.closest("[data-pidt]")?.dataset.pidt); if (!pt) return;
+    if (pt.interna && S.int.itens.has(pt.interna)) { S.int.foco = pt.interna; S.int.aba = "abertas"; return go({ name: "internas" }); }
+    const f = pidFundoPbc(pt);
+    S.int.novo = { foco: true, pidId: pt.id, titulo: pt.titulo || "", fundo: f ? f.nome : pt.fundo || "", urg: pt.urg || "", prazo: pt.prazo || "",
+      descricao: [pt.autor ? pt.autor + ": " : "", pt.texto || ""].join("").trim() };
+    S.int.aba = "abertas"; return go({ name: "internas" });
+  }
+}
+document.addEventListener("change", (e) => {
+  const t = e.target, id = t.closest?.("[data-intt]")?.dataset.intt;
+  if (t.dataset?.intf) { S.int.f[t.dataset.intf] = t.value; return render(); }
+  if (t.dataset?.pessoaarea) {
+    const pid_ = t.dataset.pessoaarea, nome = AREAS_EQ.find(([k]) => k === t.value)?.[1];
+    S.db.doc("pessoas/" + pid_).update({ area: t.value || null }).then(() => toast(nome ? `${pname(pid_)}: ${nome}` : "Área removida"), writeErr);
+    return;
+  }
+  if (!id) return;
+  if (t.dataset.intresp) { const k = t.dataset.intresp; return intSalvar(id, { resp: { [k]: t.value || null } }, `${INT_NOME[k].n}: ${t.value ? pname(t.value) : "sem responsável"}`); }
+  if (t.dataset.inturg !== undefined) return intSalvar(id, { urg: t.value || null }, t.value ? "Urgência " + PID_URG[t.value].n.toLowerCase() : "Urgência removida");
+  if (t.dataset.intprazo !== undefined) return intSalvar(id, { prazo: t.value || null }, t.value ? "Prazo interno: " + br(t.value) : "Prazo interno removido");
+});
+document.addEventListener("input", (e) => {
+  const t = e.target;
+  if (t.dataset?.intq !== undefined) { S.int.f.q = t.value; return render(); }
+  if (t.dataset?.intcom === undefined) return;
+  const id = t.closest("[data-intt]")?.dataset.intt; if (!id) return;
+  S.int.rasc[id] = t.value; const b = t.parentElement.querySelector('[data-act="int-com-add"]'); if (b) b.disabled = !t.value.trim();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" || e.target.dataset?.intcom === undefined) return;
+  e.preventDefault(); const id = e.target.closest("[data-intt]")?.dataset.intt; if (id) intComentar(id);
+});
+document.addEventListener("submit", (e) => { if (e.target.id !== "intNova") return; e.preventDefault(); intCriar(e.target); });
 
 // ---------------- Sincronização (barra lateral) ----------------
 // Mostra, em tempo real, o andamento dos fundos vindos do Monday e o estado da conexão.
@@ -2707,6 +2962,7 @@ document.addEventListener("change", async (e) => {
   db.doc("config/caixa").onSnapshot((s) => { S.cxSync = s.exists ? s.data() : null; if (S.view.name === "caixa") render(); }, () => {});
   cxAssinar();
   pidAssinar();
+  intAssinar();
   db.collection("pessoas").onSnapshot((snap) => { S.pessoas = snap.docs.map((d) => ({ id: d.id, ...d.data() })); render(); }, () => {});
 })();
 </script>

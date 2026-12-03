@@ -152,6 +152,22 @@ Como funciona:
 - Se a ID mudar o portal e o favorito parar de funcionar, ajuste `pidFavorito` em `public/index.html` e arraste o botão de novo para a barra de favoritos.
 ---
 
+## Pendências internas (Contabilidade → DFs → Atendimento a Auditoria)
+
+Para os pontos do auditor que dependem de outras áreas, em vez do grupo no Teams.
+
+- **Nova pendência**: ponto pendente, fundo, detalhes, urgência, prazo interno e um responsável por área. Também dá para criar a partir de uma tarefa do Portal ID, com o botão **Enviar às áreas**, que já vem preenchido.
+- **Três checks, em ordem**:
+  1. A **Contabilidade** resolve e dá o check.
+  2. **DFs** refaz o Draft e dá o check.
+  3. O **Atendimento a Auditoria** envia ao cliente e dá o último check.
+  - Com os 3 checks, a pendência vai para **Concluídos**, e a tarefa do Portal ID de origem também é concluída.
+- A tela **Em aberto** separa as pendências por etapa: "Com a Contabilidade", "Com DFs" e "Com o Atendimento". Cada check registra quem deu e quando. **Desfazer último check** volta uma etapa.
+- Comentários entre as áreas ficam na própria pendência.
+- **Minhas pendências** mostra o que espera o check de cada pessoa, com o botão de check e os comentários na mesma linha.
+- **Equipe**: defina a área de cada pessoa (Contabilidade, DFs ou Atendimento a Auditoria). As pessoas da área aparecem primeiro na escolha de responsável.
+- Os dados ficam na coleção `internas`.
+
 ## Configurações e barra lateral
 
 - **Configurações** (rodapé da barra lateral ou menu do seu nome, no topo) tem as seções Aparência (tema claro, escuro ou automático e densidade), Minha conta (senha e sair), Equipe e acessos, Dados e sincronização, e Integrações. Tema e densidade valem para cada pessoa, no próprio navegador.
