@@ -183,6 +183,30 @@
     } finally { importando = null; }
   }
 
+  // ---------- arquivos anexados (Excel/PDF), enviados e baixados em partes ----------
+  const paraBase64 = (blob) => new Promise((ok, falha) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] || ""); r.onerror = () => falha(r.error); r.readAsDataURL(blob); });
+  async function enviarArquivo(file, ref, progresso) {
+    const ini = await post("/api/arquivos", { acao: "iniciar", nome: file.name, tipo: file.type, tamanho: file.size, ref });
+    for (let n = 0; n < ini.partes; n++) {
+      const dados = await paraBase64(file.slice(n * ini.parte, (n + 1) * ini.parte));
+      for (let t = 1; ; t++) {
+        try { await post("/api/arquivos", { acao: "parte", id: ini.id, n, dados }); break; }
+        catch (e) { if (t >= 3 || e.code === "invalid_argument" || e.code === "needs_reauth") throw e; await new Promise((r) => setTimeout(r, 1000 * t)); }
+      }
+      progresso && progresso((n + 1) / ini.partes);
+    }
+    return post("/api/arquivos", { acao: "concluir", id: ini.id });
+  }
+  async function baixarArquivo(id, progresso) {
+    const primeira = await api("/api/arquivos?id=" + encodeURIComponent(id) + "&n=0"), meta = primeira.meta, partes = [];
+    const bytes = (b64) => { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
+    partes.push(bytes(primeira.dados)); progresso && progresso(1 / meta.partes);
+    for (let n = 1; n < meta.partes; n++) { partes.push(bytes((await api("/api/arquivos?id=" + encodeURIComponent(id) + "&n=" + n)).dados)); progresso && progresso((n + 1) / meta.partes); }
+    const blob = new Blob(partes, { type: meta.tipo || "application/octet-stream" }), a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = meta.nome; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    return meta;
+  }
+
   // ---------- funções da tela de Configurações ----------
   async function recarregaMembros() { st.membros = await api("/api/membros"); emite("pbc:membros", st.membros); return st.membros; }
   window.pbc = {
@@ -197,6 +221,7 @@
     trocarSenha: (atual, nova) => post("/api/auth", { acao: "trocar", atual, nova }),
     sair: async () => { try { await post("/api/auth", { acao: "sair" }); } catch (e) {} location.reload(); },
     importar: importarArquivos,
+    arquivos: { enviar: enviarArquivo, baixar: baixarArquivo, apagar: (id) => post("/api/arquivos", { acao: "apagar", id }) },
     diagnostico: () => api("/api/db?diag=1"),
     importando: () => (importando ? { ...importando } : null),
     sync: estadoSync,

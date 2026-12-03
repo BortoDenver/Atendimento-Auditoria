@@ -157,6 +157,12 @@ Como funciona:
 Para os pontos do auditor que dependem de outras áreas, em vez do grupo no Teams.
 
 - **Áreas por pendência**: ao cadastrar, marque as áreas que precisam atuar (Contabilidade e/ou DFs). O Atendimento a Auditoria está sempre incluído e dá o último check. A área não envolvida aparece como "Não envolvida" e não precisa dar check; por exemplo, uma memória de cálculo só com a Contabilidade. No painel do **Log**, o Atendimento pode incluir ou retirar uma área enquanto ela não deu o check, e a mudança fica no log.
+- **Responsável de cada área na pendência**: abaixo de cada caixa de check há um campo livre. Escreva o nome e tecle Enter ou clique em OK. O nome fica salvo e aparece como etiqueta; clique nela para trocar. Cada troca fica no log, e o nome também aparece no relatório.
+- **Arquivos (Excel, CSV ou PDF, até 15 MB)**: no painel **Abrir** da pendência e em Minhas pendências ("Arquivos e comentários"), use **Anexar arquivo** ou arraste o arquivo. Exemplo: a Contabilidade sobe a memória de cálculo, e o Atendimento baixa para enviar ao auditor.
+  - Os arquivos ficam no próprio Redis, divididos em partes de 2 MB (rota `api/arquivos.js`), e só quem está logado baixa.
+  - Quem enviou ou o dono pode apagar.
+  - Envio e exclusão de arquivo ficam no log.
+  - O Upstash gratuito tem 256 MB no total: acompanhe o uso no painel da Vercel e apague arquivos antigos, ou suba de plano, se o volume crescer.
 - **Relatório de pendências**: o botão abre um painel com o que está sem o check de cada área. Ele separa o que está "aguardando o check de vocês" e, se você quiser, o que ainda vai chegar à área. Nele:
   - escolha as áreas que entram e a responsável de cada uma, que fica salva em `config/internas` e entra no texto com @;
   - **Copiar texto para o Teams** copia o texto pronto;
