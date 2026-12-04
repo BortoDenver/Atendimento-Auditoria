@@ -158,7 +158,7 @@ Para os pontos do auditor que dependem de outras áreas, em vez do grupo no Team
 
 - **Áreas por pendência**: ao cadastrar, marque as áreas que precisam atuar (Contabilidade e/ou DFs). O Atendimento a Auditoria está sempre incluído e dá o último check. A área não envolvida aparece como "Não envolvida" e não precisa dar check; por exemplo, uma memória de cálculo só com a Contabilidade. No painel do **Log**, o Atendimento pode incluir ou retirar uma área enquanto ela não deu o check, e a mudança fica no log.
 - **Responsável de cada área na pendência**: abaixo de cada caixa de check há um campo livre. Escreva o nome e tecle Enter ou clique em OK. O nome fica salvo e aparece como etiqueta; clique nela para trocar. Cada troca fica no log, e o nome também aparece no relatório.
-- **Arquivos (Excel, CSV ou PDF, até 15 MB)**: no painel **Abrir** da pendência e em Minhas pendências ("Arquivos e comentários"), use **Anexar arquivo** ou arraste o arquivo. Exemplo: a Contabilidade sobe a memória de cálculo, e o Atendimento baixa para enviar ao auditor.
+- **Arquivos (Excel, CSV ou PDF, até 15 MB)**: use o botão **📎 Anexar**, que fica logo abaixo do nome da pendência, tanto na lista quanto em Minhas pendências. Os arquivos anexados aparecem ali mesmo, e clicar no nome baixa o arquivo. No painel **Log e comentários** também dá para anexar arrastando o arquivo. Exemplo: a Contabilidade sobe a memória de cálculo, e o Atendimento baixa para enviar ao auditor.
   - Os arquivos ficam no próprio Redis, divididos em partes de 2 MB (rota `api/arquivos.js`), e só quem está logado baixa.
   - Quem enviou ou o dono pode apagar.
   - Envio e exclusão de arquivo ficam no log.

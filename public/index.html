@@ -338,6 +338,13 @@ h2 { margin: 0; font-size: 15px; font-weight: 700; }
 .arq-ic { width: 34px; height: 34px; border-radius: 7px; display: inline-grid; place-items: center; font: 700 10px var(--mono); flex: none; background: var(--line-2); color: var(--muted); }
 .arq-ic.pdf { background: #fdecea; color: #b3261e; } .arq-ic.xls { background: #e5f2ea; color: #1d6f42; }
 .arq-add { align-self: flex-start; cursor: pointer; }
+.int-acoes { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.arq-btn { cursor: pointer; justify-content: center; }
+.arq-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.arq-chip { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; border: 1px solid var(--line); background: var(--surface-2); border-radius: 6px; padding: 2px 7px; font: 700 9.5px var(--mono); color: #1d6f42; cursor: pointer; }
+.arq-chip span { font: 500 12px var(--font); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+.arq-chip:hover { border-color: var(--accent); }
+.arq-chip.env { font: 500 11.5px var(--font); color: var(--muted); cursor: default; }
 .int-ck.na { font-size: 11.5px; color: var(--muted); font-style: italic; opacity: .8; }
 .int-areas { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 13px; color: var(--ink); font-weight: 400; margin-top: 4px; }
 .int-areas label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
@@ -1923,11 +1930,11 @@ function renderMine() {
     <div class="card tbl" style="border-top:1px solid var(--line)"><div class="grid-row grid-head" style="grid-template-columns:${gi};--minw:1040px"><span>Pendência</span><span>Fundo</span><span>Tipo de evento</span><span>Etapa</span><span>Urgência</span><span>Data</span><span></span></div>
     ${intMine.length ? intMine.slice(0, 300).map((t) => { const e = intEtapaAtual(t), u = PID_URG[t.urg], cs = pidComs(t), ab = S.int.mineOpen.has(t.id);
       return `<div class="grid-row item" style="grid-template-columns:${gi};--minw:1040px" data-act="int-abrir" data-intt="${esc(t.id)}" tabindex="0" title="Abrir em Pendências internas">
-        <span class="doc-name">${esc(t.titulo)}</span><span><b style="font-weight:500">${esc(t.fundoNome || "—")}</b></span><span>${t.tipoEvento ? `<span class="chip">${esc(t.tipoEvento)}</span>` : "—"}</span>
+        <span><span class="doc-name">${esc(t.titulo)}</span>${intArqsLinha(t)}</span><span><b style="font-weight:500">${esc(t.fundoNome || "—")}</b></span><span>${t.tipoEvento ? `<span class="chip">${esc(t.tipoEvento)}</span>` : "—"}</span>
         <span><span class="chip" style="background:color-mix(in srgb, ${e.c} 15%, transparent);color:${e.c}">${esc(e.n)}</span></span>
         <span>${u ? `<span class="chip ${u.c}">${u.n}</span>` : "—"}</span>
         <span class="mono" style="font-size:12.5px">${t.data ? esc(br(t.data)) : "—"}</span>
-        <span class="pid-mine-acts">${S.canWrite ? `<button class="btn sm pri" data-act="int-check">${ic("ok", 13)}Check: ${esc(e.acao)}</button>` : ""}<button class="btn sm${ab ? " pri" : ""}" data-act="int-com-toggle">${ic("book", 13)}${ab ? "Fechar" : "Arquivos e comentários"}${intArqs(t).length + cs.length ? ` (${intArqs(t).length + cs.length})` : ""}</button></span></div>
+        <span class="pid-mine-acts">${intBotaoAnexar()}${S.canWrite ? `<button class="btn sm pri" data-act="int-check">${ic("ok", 13)}Check: ${esc(e.acao)}</button>` : ""}<button class="btn sm${ab ? " pri" : ""}" data-act="int-com-toggle">${ic("book", 13)}${ab ? "Fechar" : "Arquivos e comentários"}${intArqs(t).length + cs.length ? ` (${intArqs(t).length + cs.length})` : ""}</button></span></div>
         ${ab ? `<div class="pid-mine-coms int-painel" data-intt="${esc(t.id)}" style="--minw:1040px">${intArqsHTML(t)}${intComsHTML(t)}</div>` : ""}`; }).join("") : `<div class="empty">${!S.int.carregado ? "Carregando…" : who === "none" ? "Pendências internas não têm responsável por pessoa: cada uma é da área da etapa em que está." : !areaWho ? `Esta pessoa ainda não tem área. Defina em <button class="btn ghost" data-go="team" style="padding:0">Equipe</button> para ver as pendências internas da área.` : "Nada esperando a área " + esc(INT_NOME[areaWho].n) + " agora."}</div>`}</div></section>`;
   const late = mine.filter((d) => -diasAte(d.pedidoEm) > 7).sort((a, b) => (a.pedidoEm || "").localeCompare(b.pedidoEm || ""));
   const rec = mine.filter((d) => !(-diasAte(d.pedidoEm) > 7));
@@ -2585,13 +2592,20 @@ async function intCriar(form) {
   } catch (e) { writeErr(e); }
 }
 // linha da caixa de entrada: ponto, fundo, tipo, data, urgência, os 3 checks (com data e hora) e o painel de log e comentários
-const INT_GRID = "minmax(190px,2fr) minmax(130px,1.1fr) 118px 88px 96px 150px 150px 150px 92px";
+const INT_GRID = "minmax(200px,2fr) minmax(150px,1.3fr) 92px 122px 122px 122px";
+// arquivos à vista na linha (clique baixa) e botão de anexar direto, sem abrir o painel
+function intArqsLinha(t) {
+  const l = intArqs(t), env = S.int.envios[t.id];
+  if (!l.length && !env) return "";
+  return `<div class="arq-chips">${l.map((a) => `<button type="button" class="arq-chip" data-act="int-arq-baixar" data-aid="${esc(a.id)}" title="Baixar ${esc(a.nome)} (${esc(tamanhoTxt(a.tamanho || 0))}, ${esc(pname(a.por))})">${/\.pdf$/i.test(a.nome) ? "PDF" : /\.csv$/i.test(a.nome) ? "CSV" : "XLS"}<span>${esc(a.nome)}</span>${S.int.baixando === a.id ? "<i>…</i>" : ""}</button>`).join("")}${env ? `<span class="arq-chip env">enviando ${esc(env.nome)} · ${Math.round(env.p * 100)}%</span>` : ""}</div>`;
+}
+const intBotaoAnexar = () => S.canWrite ? `<label class="btn sm arq-btn" data-act="int-anexar" title="Anexar Excel, CSV ou PDF (até 15 MB)">📎 Anexar<input type="file" data-intarq accept=".xlsx,.xlsm,.xls,.csv,.pdf,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple hidden></label>` : "";
 // responsável da área na pendência: nome livre; Enter ou OK salva; depois aparece o nome com ✎ para trocar
 function intRespHTML(t, k) {
   const nome = (t.respNome || {})[k] || "", ed = S.int.respEdit === t.id + "|" + k, rasc = S.int.respRasc[t.id + "|" + k];
   if (nome && !ed) return `<button type="button" class="int-resp" data-act="int-resp-edit" data-k="${k}" title="Trocar o responsável"${S.canWrite ? "" : " disabled"}>${ic("users", 12)}<span>${esc(nome)}</span>${S.canWrite ? "<i>✎</i>" : ""}</button>`;
   if (!S.canWrite) return "";
-  return `<span class="int-resp-in"><input data-intrespnome="${k}" data-k="resp.${esc(t.id)}.${k}" list="intNomes" maxlength="80" value="${esc(rasc ?? nome)}" placeholder="Responsável" aria-label="Responsável de ${esc(INT_NOME[k].n)}"><button type="button" class="btn sm" data-act="int-resp-ok" data-k="${k}">OK</button></span>`;
+  return `<span class="int-resp-in"><input data-intrespnome="${k}" data-k="resp.${esc(t.id)}.${k}" list="intNomes" maxlength="80" value="${esc(rasc ?? nome)}" placeholder="Nome" title="Responsável da área: escreva o nome e tecle Enter ou OK" aria-label="Responsável de ${esc(INT_NOME[k].n)}"><button type="button" class="btn sm" data-act="int-resp-ok" data-k="${k}">OK</button></span>`;
 }
 function intLinhaHTML(t) {
   const u = PID_URG[t.urg], ab = S.int.open.has(t.id), cs = pidComs(t), atual = intEtapaAtual(t);
@@ -2603,16 +2617,14 @@ function intLinhaHTML(t) {
     return `<div class="int-ck${ok ? " ok" : atual && atual.k === e.k ? " vez" : ""}" title="${ok ? `Check por ${esc(pname(t.etapas[e.k].por))} em ${esc(dataHora(t.etapas[e.k].em))}` : atual && atual.k === e.k ? "Vez desta área" : "Aguardando a área anterior"}">
       <input type="checkbox" data-intck="${e.k}"${ok ? " checked" : ""}${pode ? "" : " disabled"} aria-label="Check ${esc(e.n)}"><span>${ok ? esc(dataHora(t.etapas[e.k].em)) : atual && atual.k === e.k ? "Vez desta área" : "—"}</span>${intRespHTML(t, e.k)}</div>`;
   }).join("");
-  return `<div class="grid-row int-row${u ? " urg-" + t.urg : ""}" style="grid-template-columns:${INT_GRID};--minw:1240px" data-intt="${esc(t.id)}">
-      <span class="doc-name">${esc(t.titulo)}${t.pidId ? ` <button class="chip" data-act="pid-abrir" data-pidt="${esc(t.pidId)}" title="Abrir a tarefa de origem no Portal ID">Portal ID</button>` : ""}</span>
-      <span>${esc(t.fundoNome || "—")}</span>
-      <span>${t.tipoEvento ? `<span class="chip">${esc(t.tipoEvento)}</span>` : "—"}</span>
-      <span class="mono" style="font-size:12.5px">${t.data ? esc(br(t.data)) : "—"}</span>
+  return `<div class="grid-row int-row${u ? " urg-" + t.urg : ""}" style="grid-template-columns:${INT_GRID};--minw:940px" data-intt="${esc(t.id)}">
+      <span><span class="doc-name">${esc(t.titulo)}</span>${t.pidId ? ` <button class="chip" data-act="pid-abrir" data-pidt="${esc(t.pidId)}" title="Abrir a tarefa de origem no Portal ID">Portal ID</button>` : ""}${intArqsLinha(t)}
+        <span class="int-acoes">${intBotaoAnexar()}<button class="btn sm${ab ? " pri" : ""}" data-act="int-abre" aria-expanded="${ab}" title="Log de atividade, arquivos e comentários">${ab ? "Fechar" : "Log e comentários"}${cs.length ? ` · ${cs.length}` : ""}</button></span></span>
+      <span><span style="font-weight:500">${esc(t.fundoNome || "—")}</span><div class="row" style="gap:5px;margin-top:4px">${t.tipoEvento ? `<span class="chip">${esc(t.tipoEvento)}</span>` : ""}${t.data ? `<span class="mono" style="font-size:12px;color:var(--muted)">${esc(br(t.data))}</span>` : ""}</div></span>
       <span><select data-inturg class="urg-sel${u ? " " + u.c : ""}" aria-label="Urgência"${S.canWrite ? "" : " disabled"}><option value="">—</option>${Object.entries(PID_URG).map(([k, x]) => `<option value="${k}"${t.urg === k ? " selected" : ""}>${x.n}</option>`).join("")}</select></span>
       ${checks}
-      <span><button class="btn sm${ab ? " pri" : ""}" data-act="int-abre" aria-expanded="${ab}" title="Log, arquivos e comentários">${ab ? "Fechar" : "Abrir"}${intArqs(t).length ? ` · ${intArqs(t).length}📎` : ""}${cs.length ? ` · ${cs.length} ${ic("book", 12)}` : ""}</button></span>
     </div>
-    ${ab ? `<div class="pid-mine-coms int-painel" data-intt="${esc(t.id)}" style="--minw:1240px"><div class="int-log"><div class="pid-coms-h">${ic("refresh", 13)}Log de atividade</div>
+    ${ab ? `<div class="pid-mine-coms int-painel" data-intt="${esc(t.id)}" style="--minw:940px"><div class="int-log"><div class="pid-coms-h">${ic("refresh", 13)}Log de atividade</div>
       ${intLog(t).map((x) => `<div class="int-log-l"><span class="mono">${esc(dataHora(x.q))}</span><span>${esc(intLogTxt(x))}</span><span class="hint">${esc(pname(x.u))}</span></div>`).join("")}</div>
       ${intArqsHTML(t)}
       ${intPodeCriar() && t.status !== "concluida" ? `<div class="int-areas"><b style="font-size:12px;color:var(--muted)">Áreas envolvidas:</b>${["cont", "dfs"].map((k) => { const feito = t.etapas && t.etapas[k] && t.etapas[k].em; return `<label${feito ? ' title="Já deu o check"' : ""}><input type="checkbox" data-intarea="${k}"${ET.some((x) => x.k === k) ? " checked" : ""}${feito ? " disabled" : ""}> ${INT_NOME[k].n}</label>`; }).join("")}<label class="fixo"><input type="checkbox" checked disabled> Atendimento</label></div>` : ""}
@@ -2659,7 +2671,7 @@ function renderInternas() {
     </div>
     <datalist id="intNomes">${equipeIds().map((id) => `<option value="${esc(pname(id))}">`).join("")}</datalist>
     <section class="card group"><div class="g-head" style="cursor:default"><span class="t"><span class="g-dot" style="background:${conc ? "var(--st-done)" : "#0f7d71"}"></span><b>${conc ? "Concluídos" : "Pendências"}</b><span class="mono" style="color:var(--muted)">${vis.length}</span></span></div>
-    <div class="tbl"><div class="grid-row grid-head" style="grid-template-columns:${INT_GRID};--minw:1240px"><span>Ponto pendente</span><span>Fundo</span><span>Tipo de evento</span><span>Data</span><span>Urgência</span>${INT_ETAPAS.map((e) => `<span>${e.k === "aud" ? "Atendimento" : esc(e.n)}</span>`).join("")}<span></span></div>
+    <div class="tbl"><div class="grid-row grid-head" style="grid-template-columns:${INT_GRID};--minw:940px"><span>Ponto pendente</span><span>Fundo · tipo · data</span><span>Urgência</span>${INT_ETAPAS.map((e) => `<span>${e.k === "aud" ? "Atendimento" : esc(e.n)}</span>`).join("")}</div>
     ${!S.int.carregado ? `<div class="empty">Carregando…</div>` : vis.length ? vis.slice(0, 300).map(intLinhaHTML).join("") : `<div class="empty">${base.length ? "Nada com esses filtros." : conc ? "Nenhum ponto concluído ainda." : "Nenhuma pendência. Use “Nova pendência” para cadastrar."}</div>`}</div></section>`;
   $("view").innerHTML = h;
   resolveProfiles(todas.flatMap((t) => [t.criadoPor, ...Object.values(t.etapas || {}).map((x) => x && x.por), ...intLog(t).map((x) => x.u), ...pidComs(t).map((c) => c.u)])
@@ -2681,6 +2693,7 @@ async function intAcao(act, t) {
   const tid = t.closest("[data-intt]")?.dataset.intt;
   if (act === "int-novo") { S.int.novo = { foco: true }; return render(); }
   if (act === "int-novo-x") { S.int.novo = null; return render(); }
+  if (act === "int-anexar") return; // o próprio <label> abre a escolha do arquivo; não navega
   if (act === "int-arq-baixar" && tid) return intBaixar(tid, t.dataset.aid);
   if (act === "int-arq-apagar" && tid) return intApagarArq(tid, t.dataset.aid);
   if (act === "int-resp-edit" && tid) { S.int.respEdit = tid + "|" + t.dataset.k; render(); document.querySelector(`.int-row[data-intt="${CSS.escape(tid)}"] [data-intrespnome="${t.dataset.k}"]`)?.focus(); return; }
