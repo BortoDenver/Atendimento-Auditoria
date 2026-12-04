@@ -89,9 +89,16 @@ async function exigeMembro(req, res) {
   const email = emailDaSessao(req);
   const m = email ? await lerMembro(email) : null;
   if (!m) { res.status(401).json({ code: "needs_reauth", message: "Sessão expirada. Entre de novo." }); return null; }
-  return { email, nome: m.nome || email, papel: m.papel };
+  return { email, nome: m.nome || email, papel: m.papel, abas: abasDe(m) };
 }
 const podeEscrever = (m) => m && (m.papel === "contribuidor" || m.papel === "dono");
+
+// ---------- abas do site que cada pessoa vê ----------
+// null = todas (padrão e sempre para o dono). Lista = só essas abas.
+const ABAS = ["fundos", "caixa", "portalid", "internas", "controles", "mine", "team"];
+const abasDe = (m) => (!m || m.papel === "dono" || !Array.isArray(m.abas) ? null : m.abas.filter((a) => ABAS.includes(a)));
+const temAba = (m, ...lista) => { const a = m && (m.abas === undefined ? abasDe(m) : m.abas); return a == null || lista.some((x) => a.includes(x)); };
+const semAba = (res) => res.status(403).json({ code: "invalid_argument", message: "Seu acesso não inclui esta parte do site. Fale com o responsável pela ferramenta." });
 
 // ---------- utilidades HTTP ----------
 function corpoJson(req) {
@@ -106,4 +113,4 @@ function rota(fn) {
   };
 }
 
-module.exports = { redis, pipeline, hashParaObj, P, registraMudanca, MAX_MUD, hashSenha, confereSenha, criaSessao, apagaSessao, emailDaSessao, lerMembro, esqueceMembro, exigeMembro, podeEscrever, corpoJson, rota };
+module.exports = { ABAS, abasDe, temAba, semAba, redis, pipeline, hashParaObj, P, registraMudanca, MAX_MUD, hashSenha, confereSenha, criaSessao, apagaSessao, emailDaSessao, lerMembro, esqueceMembro, exigeMembro, podeEscrever, corpoJson, rota };

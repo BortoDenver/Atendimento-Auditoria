@@ -545,6 +545,11 @@ body { transition: background-color .2s, color .2s; }
 .mrow select { padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); font-size: 13px; width: 100%; }
 .mrow .acts { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
 .mrow-x { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; border-radius: 8px; background: var(--surface-2); font-size: 13px; }
+.abas-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; align-items: start; grid-auto-rows: min-content; }
+.abas-grid label { display: flex; gap: 8px; align-items: flex-start; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); cursor: pointer; font-weight: 400; color: var(--muted); font-size: 12px; }
+.abas-grid label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.abas-grid b { display: block; color: var(--ink); font-size: 13px; }
+.abas-grid input { margin-top: 2px; accent-color: var(--accent); }
 .mrow-x.del { background: var(--late-bg); color: var(--late); }
 .papeis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
 .papeis label { border: 1.5px solid var(--line); border-radius: 9px; padding: 10px 12px; display: flex; gap: 9px; align-items: flex-start; cursor: pointer; font-size: 12.5px; color: var(--muted); }
@@ -799,8 +804,24 @@ function cartasResumo(f) {
 const semAuditor = (f) => { const a = norm(f.auditor); return !a || a.includes("pendente") || a === "solicitado" || a === "verificar"; };
 function matchBusca(f, q) { if (!q) return true; const n = norm(q); return norm(f.nome).includes(n) || (f.cnpj || "").replace(/\D/g, "").includes(n.replace(/\D/g, "") || "§"); }
 
+// ---------------- Abas do site liberadas para cada pessoa ----------------
+// null = todas (padrão; o dono vê sempre todas). O servidor aplica a mesma regra aos dados.
+const ABAS_SITE = [
+  { k: "fundos", n: "Visão geral e fundos", d: "Visão geral, administradores e fichas dos fundos", views: ["home", "board", "fund"] },
+  { k: "caixa", n: "Caixa de entrada", d: "E-mails, Teams e Slack" },
+  { k: "portalid", n: "Portal ID", d: "Demandas do portal da ID Corretora" },
+  { k: "internas", n: "Pendências internas", d: "Fluxo Contabilidade → DFs → Atendimento" },
+  { k: "controles", n: "Controles internos", d: "Contatos, rotinas e senhas" },
+  { k: "mine", n: "Minhas pendências", d: "O que está com a pessoa ou com a área dela" },
+  { k: "team", n: "Equipe", d: "Pessoas e áreas" }];
+const abaDaView = (v) => (ABAS_SITE.find((a) => (a.views || [a.k]).includes(v)) || {}).k || null;
+const podeVer = (v) => { const a = abaDaView(v); return !a || !S.abas || S.abas.includes(a); };
+const primeiraView = () => { for (const v of ["home", "mine", "internas", "portalid", "caixa", "controles", "team"]) if (podeVer(v)) return v; return "config"; };
+const abasTxt = (l) => (!l ? "Todas as abas" : l.map((k) => (ABAS_SITE.find((a) => a.k === k) || {}).n || k).join(", "));
+
 // ---------------- Navegação ----------------
 function go(v) {
+  if (!podeVer(v.name)) { toast("Seu acesso não inclui esta aba. Fale com o responsável pela ferramenta.", true); return; }
   if (S.histUnsub) { S.histUnsub(); S.histUnsub = null; S.hist = null; }
   if (S.view.name !== v.name || S.view.aba !== v.aba || S.view.pagina !== v.pagina) S.sel.clear();
   S.view = v; S.cofreVer.clear();
@@ -822,7 +843,8 @@ function renderInner() {
   if (!S.started) { el.innerHTML = `<div class="card pad" style="color:var(--muted)">Carregando os fundos…</div>`; return; }
   if (!S.db) { el.innerHTML = `<div class="notice">Não foi possível abrir os dados. Recarregue a página; se continuar, saia e entre de novo.</div>`; $("crumbs").innerHTML = ""; return; }
   if (!S.loaded) { el.innerHTML = `<div class="card pad" style="color:var(--muted)">${S.timedOut ? "Os dados estão demorando para responder. Eles aparecem aqui assim que chegarem." : "Carregando os fundos…"}</div>`; return; }
-  const q = $("q").value.trim();
+  if (!podeVer(v.name)) { S.view = { name: primeiraView() }; return renderInner(); }
+  const q = podeVer("home") ? $("q").value.trim() : "";
   if (v.name === "config") return renderConfig();
   if (q && v.name !== "fund" && v.name !== "caixa" && v.name !== "controles" && v.name !== "portalid" && v.name !== "internas") return renderBusca(q);
   if (v.name === "portalid") return renderPortalId();
@@ -844,22 +866,25 @@ function renderNav() {
   const on = (c) => (c ? " on" : "");
   let h = `<div class="brand"><div class="logo">D</div><div><b>Denver PBC</b><span>Atendimento a Auditoria</span></div></div>
   <div class="nav-sec">
-    <button class="nl${on(v.name === "home")}" data-go="home"><span class="lab">${ic("home")}Visão geral</span></button>
-    <button class="nl${on(v.name === "caixa")}" data-go="caixa"><span class="lab">${ic("inbox")}Caixa de entrada</span><span class="n">${cxLista().filter((m) => !cxStatus(m) && !m.auto).length || ""}</span></button>
-    <button class="nl${on(v.name === "portalid")}" data-go="portalid"><span class="lab">${ic("portal")}Portal ID</span><span class="n">${pidAbertas().length || ""}</span></button>
-    <button class="nl${on(v.name === "internas")}" data-go="internas"><span class="lab">${ic("fluxo")}Pendências internas</span><span class="n">${intAbertas().length || ""}</span></button>
-    <button class="nl${on(v.name === "controles")}" data-go="controles"><span class="lab">${ic("book")}Controles internos</span></button>
-    <button class="nl${on(v.name === "mine")}" data-go="mine"><span class="lab">${ic("check")}Minhas pendências</span><span class="n">${mine || ""}</span></button>
-    <button class="nl${on(v.name === "team")}" data-go="team"><span class="lab">${ic("users")}Equipe</span><span class="n">${S.pessoas.length || ""}</span></button>
-  </div>
-  <div class="nav-sec"><div class="nav-label">Administradores</div>`;
-  for (const a of abas()) {
-    const open = (v.name === "board" || v.name === "fund") && (v.aba === a || S.fundos.get(v.id)?.aba === a);
-    h += `<button class="nl adm${on(false)}" data-board="${esc(a)}" data-pag="${open ? esc(v.pagina || "exercicio") : "exercicio"}"><span>${esc(ABA_NOME(a))}</span><span class="n">${cnt(a)}</span></button>`;
-    if (open) for (const p of PAGINAS) h += `<button class="nl sub${on(v.name === "board" && v.aba === a && v.pagina === p.k)}" data-board="${esc(a)}" data-pag="${p.k}"><span>${p.n}</span><span class="n">${cnt(a, p.k)}</span></button>`;
+    ${podeVer("home") ? `<button class="nl${on(v.name === "home")}" data-go="home"><span class="lab">${ic("home")}Visão geral</span></button>` : ""}
+    ${podeVer("caixa") ? `<button class="nl${on(v.name === "caixa")}" data-go="caixa"><span class="lab">${ic("inbox")}Caixa de entrada</span><span class="n">${cxLista().filter((m) => !cxStatus(m) && !m.auto).length || ""}</span></button>` : ""}
+    ${podeVer("portalid") ? `<button class="nl${on(v.name === "portalid")}" data-go="portalid"><span class="lab">${ic("portal")}Portal ID</span><span class="n">${pidAbertas().length || ""}</span></button>` : ""}
+    ${podeVer("internas") ? `<button class="nl${on(v.name === "internas")}" data-go="internas"><span class="lab">${ic("fluxo")}Pendências internas</span><span class="n">${intAbertas().length || ""}</span></button>` : ""}
+    ${podeVer("controles") ? `<button class="nl${on(v.name === "controles")}" data-go="controles"><span class="lab">${ic("book")}Controles internos</span></button>` : ""}
+    ${podeVer("mine") ? `<button class="nl${on(v.name === "mine")}" data-go="mine"><span class="lab">${ic("check")}Minhas pendências</span><span class="n">${mine || ""}</span></button>` : ""}
+    ${podeVer("team") ? `<button class="nl${on(v.name === "team")}" data-go="team"><span class="lab">${ic("users")}Equipe</span><span class="n">${S.pessoas.length || ""}</span></button>` : ""}
+  </div>`;
+  if (podeVer("home")) {
+    h += `<div class="nav-sec"><div class="nav-label">Administradores</div>`;
+    for (const a of abas()) {
+      const open = (v.name === "board" || v.name === "fund") && (v.aba === a || S.fundos.get(v.id)?.aba === a);
+      h += `<button class="nl adm${on(false)}" data-board="${esc(a)}" data-pag="${open ? esc(v.pagina || "exercicio") : "exercicio"}"><span>${esc(ABA_NOME(a))}</span><span class="n">${cnt(a)}</span></button>`;
+      if (open) for (const p of PAGINAS) h += `<button class="nl sub${on(v.name === "board" && v.aba === a && v.pagina === p.k)}" data-board="${esc(a)}" data-pag="${p.k}"><span>${p.n}</span><span class="n">${cnt(a, p.k)}</span></button>`;
+    }
+    h += `</div>`;
   }
-  h += `</div>`;
   $("nav").innerHTML = h;
+  document.querySelector(".search-w").hidden = !podeVer("home");
   $("btnCfg").classList.toggle("on", v.name === "config");
   renderSync();
 }
@@ -1939,7 +1964,7 @@ function renderMine() {
         <span>${u ? `<span class="chip ${u.c}">${u.n}</span>` : "—"}</span>
         <span class="mono" style="font-size:12.5px">${t.data ? esc(br(t.data)) : "—"}</span>
         <span class="pid-mine-acts">${S.canWrite ? `<button class="btn sm pri" data-act="int-check">${ic("ok", 13)}Check: ${esc(e.acao)}</button>` : ""}</span></div>
-        ${ab ? `<div class="pid-mine-coms int-painel" data-intt="${esc(t.id)}" style="--minw:1040px">${intArqsHTML(t)}${intComsHTML(t)}<div class="int-rodape"><button class="btn ghost sm" data-act="int-abrir" data-intt="${esc(t.id)}">Ver na lista de Pendências internas</button></div></div>` : ""}`; }).join("") : `<div class="empty">${!S.int.carregado ? "Carregando…" : who === "none" ? "Pendências internas não têm responsável por pessoa: cada uma é da área da etapa em que está." : !areaWho ? `Esta pessoa ainda não tem área. Defina em <button class="btn ghost" data-go="team" style="padding:0">Equipe</button> para ver as pendências internas da área.` : "Nada esperando a área " + esc(INT_NOME[areaWho].n) + " agora."}</div>`}</div></section>`;
+        ${ab ? `<div class="pid-mine-coms int-painel" data-intt="${esc(t.id)}" style="--minw:1040px">${intArqsHTML(t)}${intComsHTML(t)}${podeVer("internas") ? `<div class="int-rodape"><button class="btn ghost sm" data-act="int-abrir" data-intt="${esc(t.id)}">Ver na lista de Pendências internas</button></div>` : ""}</div>` : ""}`; }).join("") : `<div class="empty">${!S.int.carregado ? "Carregando…" : who === "none" ? "Pendências internas não têm responsável por pessoa: cada uma é da área da etapa em que está." : !areaWho ? `Esta pessoa ainda não tem área. Defina em <button class="btn ghost" data-go="team" style="padding:0">Equipe</button> para ver as pendências internas da área.` : "Nada esperando a área " + esc(INT_NOME[areaWho].n) + " agora."}</div>`}</div></section>`;
   const late = mine.filter((d) => -diasAte(d.pedidoEm) > 7).sort((a, b) => (a.pedidoEm || "").localeCompare(b.pedidoEm || ""));
   const rec = mine.filter((d) => !(-diasAte(d.pedidoEm) > 7));
   const sec = (t, c, rows) => `<section style="display:flex;flex-direction:column;gap:8px"><h2 class="row"><span class="g-dot" style="background:${c}"></span>${t} <span class="mono" style="font-weight:400;font-size:12px;color:var(--muted)">${rows.length}</span></h2>
@@ -1972,16 +1997,35 @@ function renderMine() {
 }
 
 // --- Equipe
+// quadro "Acesso às abas" (só o dono): quais abas cada usuário vê; dá para mudar quando quiser
+function acessosHTML() {
+  if (!window.pbc || !S.isOwner) return "";
+  const ms = window.pbc.membros(), ed = S.abasEdit;
+  return `<section class="card cfg-card" style="max-width:980px"><header><div class="row between"><h2>Acesso às abas</h2><button class="btn sm" data-go="config" data-sec="equipe" data-novo="1">${ic("plus", 14)}Novo usuário</button></div>
+    <p>Escolha quais abas do site cada usuário vê. Quem não tem a aba não a vê no menu e não consegue ler esses dados no servidor. Configurações (senha e tema) fica sempre disponível. A mudança vale na próxima vez que a pessoa abrir ou recarregar o site.</p></header>
+    <div class="mlist">${ms.map((m) => {
+      const dono = m.papel === "dono", aberto = ed && ed.email === m.email;
+      return `<div class="mrow" style="grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) auto" data-abasm="${esc(m.email)}"><div class="who">${avatar(m.email, 30)}<div><b>${esc(m.nome)}</b><span>${esc(m.email)} · ${esc(m.papel)}</span></div></div>
+        <span class="hint" style="color:var(--ink)">${dono ? "Todas as abas (dono)" : esc(abasTxt(m.abas))}</span>
+        <div class="acts">${dono ? "" : `<button class="btn sm${aberto ? " pri" : ""}" data-act="abas-edit" data-e="${esc(m.email)}">${aberto ? "Fechar" : "Alterar acesso"}</button>`}</div>
+        ${aberto ? `<div class="mrow-x" style="display:grid;gap:8px">
+          <label class="row" style="gap:8px;font-weight:600"><input type="checkbox" data-abastodas${ed.lista ? "" : " checked"}> Todas as abas</label>
+          <div class="abas-grid">${ABAS_SITE.map((a) => `<label><input type="checkbox" data-abak="${a.k}"${!ed.lista || ed.lista.includes(a.k) ? " checked" : ""}${ed.lista ? "" : " disabled"}><span><b>${esc(a.n)}</b><small>${esc(a.d)}</small></span></label>`).join("")}</div>
+          <div class="row"><button class="btn sm pri" data-act="abas-salvar" data-e="${esc(m.email)}">Salvar acesso</button><button class="btn sm" data-act="abas-edit" data-e="${esc(m.email)}">Cancelar</button></div></div>` : ""}</div>`;
+    }).join("")}</div></section>`;
+}
 function renderTeam() {
   crumbs(["Equipe"]);
   const fs = lista().filter(aberto), all = fs.flatMap((f) => docsAbertos(f));
+  if (window.pbc && S.isOwner && !S.abasLidos) { S.abasLidos = true; window.pbc.recarregaMembros().then(() => { if (S.view.name === "team") render(); }).catch(() => {}); }
   $("view").innerHTML = `<section><h1>Equipe</h1><p class="sub-t">Pessoas que podem ser responsáveis por subitens. Defina a área de cada pessoa: em Minhas pendências, cada um vê as pendências internas que esperam a sua área.</p>
       ${window.pbc && S.isOwner ? `<div class="row" style="margin-top:10px"><button class="btn pri" data-go="config" data-sec="equipe" data-novo="1">${ic("plus", 15)}Cadastrar novo usuário</button><button class="btn" data-go="config" data-sec="equipe">Gerenciar acessos</button></div>` : ""}</section>
     ${S.canWrite ? `<div class="card pad" style="display:flex;flex-direction:column;gap:8px;max-width:560px"><label for="tSearch" style="font-weight:600;font-size:13px">Adicionar pessoa</label>
       <input id="tSearch" placeholder="Digite um nome" autocomplete="off" style="padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface)"><div id="tHits" style="display:flex;flex-direction:column;gap:4px"></div></div>` : ""}
     <div class="card" style="max-width:760px">${S.pessoas.length ? S.pessoas.map((p) => `<div class="row between" style="padding:10px 14px;border-bottom:1px solid var(--line-2)"><span class="person">${avatar(p.id, 28)}<b style="font-weight:500">${esc(pname(p.id))}</b></span>
-      <span class="row"><select data-pessoaarea="${esc(p.id)}" aria-label="Área de ${esc(pname(p.id))}" style="padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);font-size:12.5px"${S.canWrite ? "" : " disabled"}><option value="">Área não definida</option>${AREAS_EQ.map(([k, n]) => `<option value="${k}"${p.area === k ? " selected" : ""}>${n}</option>`).join("")}</select><span style="font-size:12.5px;color:var(--muted)">${all.filter((d) => d.resp === p.id).length} subitens pendentes</span>${S.canWrite ? `<button class="btn" data-act="rm-person" data-id="${esc(p.id)}">Remover</button>` : ""}</span></div>`).join("") : `<div class="empty">Ninguém cadastrado ainda.</div>`}</div>`;
-  resolveProfiles(equipeIds());
+      <span class="row"><select data-pessoaarea="${esc(p.id)}" aria-label="Área de ${esc(pname(p.id))}" style="padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);font-size:12.5px"${S.canWrite ? "" : " disabled"}><option value="">Área não definida</option>${AREAS_EQ.map(([k, n]) => `<option value="${k}"${p.area === k ? " selected" : ""}>${n}</option>`).join("")}</select><span style="font-size:12.5px;color:var(--muted)">${all.filter((d) => d.resp === p.id).length} subitens pendentes</span>${S.canWrite ? `<button class="btn" data-act="rm-person" data-id="${esc(p.id)}">Remover</button>` : ""}</span></div>`).join("") : `<div class="empty">Ninguém cadastrado ainda.</div>`}</div>
+    ${acessosHTML()}`;
+  resolveProfiles(equipeIds().concat(window.pbc ? window.pbc.membros().map((m) => m.email) : []));
 }
 
 // --- Busca global
@@ -2100,13 +2144,22 @@ document.addEventListener("click", async (e) => {
   if (!t) return;
   if (!t.dataset.act && e.target.closest(".subwrap")) return;
   if (t.dataset.go) { fechaMenu(); $("q").value = ""; if (t.dataset.novo) S.cfgAdd = true; return go({ name: t.dataset.go, who: t.dataset.who, sec: t.dataset.sec }); }
-  if (t.dataset.board) { $("q").value = ""; S.filters = {}; return go({ name: "board", aba: t.dataset.board, pagina: t.dataset.pag || "exercicio" }); }
+  if (t.dataset.board) { if (!podeVer("board")) return toast("Seu acesso não inclui os fundos.", true); $("q").value = ""; S.filters = {}; return go({ name: "board", aba: t.dataset.board, pagina: t.dataset.pag || "exercicio" }); }
   const interno = e.target.closest("select,input,a,button,form,.subwrap");
   if (t.dataset.fund && (!interno || interno === t)) { $("q").value = ""; return go({ name: "fund", id: t.dataset.fund }); }
   if (t.dataset.tab) { S.tab = t.dataset.tab; return render(); }
   const act = t.dataset.act, f = S.fundos.get(S.view.id);
   if (act && CFG_ACOES[act]) return CFG_ACOES[act](t, e);
   if (act && act.startsWith("int-")) return intAcao(act, t, e);
+  if (act === "abas-edit") { const m = window.pbc.membros().find((x) => x.email === t.dataset.e); S.abasEdit = S.abasEdit && S.abasEdit.email === t.dataset.e ? null : { email: t.dataset.e, lista: m && m.abas ? [...m.abas] : null }; return render(); }
+  if (act === "abas-salvar" && S.abasEdit) {
+    const ed = S.abasEdit, lista = ed.lista && ed.lista.length === ABAS_SITE.length ? null : ed.lista;
+    if (lista && !lista.length) return toast("Escolha pelo menos uma aba.", true);
+    t.disabled = true;
+    try { await window.pbc.salvarMembro({ email: ed.email, abas: lista }); S.abasEdit = null; toast("Acesso atualizado: " + abasTxt(lista)); render(); }
+    catch (er) { toast(er.message, true); t.disabled = false; }
+    return;
+  }
   if (act && act.startsWith("pid-")) {
     const P_ = S.pid, tid = t.closest("[data-pidt]")?.dataset.pidt;
     if (act === "pid-fav") { e.preventDefault(); toast("Arraste este botão para a barra de favoritos e use-o com o portal da ID aberto."); return; }
@@ -2776,6 +2829,11 @@ document.addEventListener("keydown", (e) => {
   if (e.key !== "Enter" || e.target.dataset?.intcom === undefined) return;
   e.preventDefault(); const id = e.target.closest("[data-intt]")?.dataset.intt; if (id) intComentar(id);
 });
+document.addEventListener("change", (e) => {
+  const t = e.target; if (!S.abasEdit) return;
+  if (t.dataset.abastodas !== undefined) { S.abasEdit.lista = t.checked ? null : ABAS_SITE.map((a) => a.k); return render(); }
+  if (t.dataset.abak) { const l = new Set(S.abasEdit.lista || ABAS_SITE.map((a) => a.k)); t.checked ? l.add(t.dataset.abak) : l.delete(t.dataset.abak); S.abasEdit.lista = ABAS_SITE.map((a) => a.k).filter((k) => l.has(k)); return render(); }
+});
 document.addEventListener("submit", (e) => { if (e.target.id !== "intNova") return; e.preventDefault(); intCriar(e.target); });
 document.addEventListener("change", (e) => {
   if (e.target.dataset?.intarq === undefined) return;
@@ -2820,6 +2878,7 @@ function importAtual() {
 let ultimaContagem = "";
 function renderSync() {
   const el = $("sync"); if (!el) return;
+  el.hidden = !podeVer("home"); if (el.hidden) return;
   const imp = importAtual();
   if (imp) {
     if (el.dataset.modo !== "imp") {
@@ -2857,7 +2916,7 @@ function renderSync() {
       <div class="sync-leg" id="sLeg"></div>
       <div class="sync-m"><span id="sMsg"></span><b id="sCon"></b></div><div id="sMon"></div>`;
   }
-  const mon = $("sMon"), podeMon = window.pbc && window.pbc.config().monday && S.canWrite, chaveMon = (podeMon ? 1 : 0) + "|" + (S.mondayInfo?.ultima || "");
+  const mon = $("sMon"), podeMon = window.pbc && window.pbc.config().monday && S.canWrite && podeVer("home"), chaveMon = (podeMon ? 1 : 0) + "|" + (S.mondayInfo?.ultima || "");
   if (mon && mon.dataset.k !== chaveMon) {
     mon.dataset.k = chaveMon;
     mon.innerHTML = podeMon ? `<div class="sync-m" style="border-top:1px solid var(--line-2);padding-top:7px;align-items:center"><span id="sMonT"></span><button class="btn sm" data-act="monday-sync" title="Acrescenta os fundos que estão no Monday e ainda não estão aqui">${ic("refresh", 13)}Buscar novos</button></div>` : "";
@@ -3020,6 +3079,7 @@ function cfgEquipe() {
       </div>
       <div class="lbl">Papel<div class="papeis">${PAPEIS.map((p) => `<label><input type="radio" name="cfgNp" value="${p.k}"${p.k === "contribuidor" ? " checked" : ""}><span><b>${p.k}</b>${p.d}</span></label>`).join("")}</div></div>
       <label class="lbl">Senha provisória<div class="pwrow"><input class="in" id="cfgNs" required minlength="8" value="${esc(pw)}" autocomplete="off" spellcheck="false"><button class="btn" type="button" data-act="cfg-gera" title="Gerar outra">${ic("refresh", 15)}</button></div><small>Gerada automaticamente. Você pode trocar por outra com 8+ caracteres.</small></label>
+      <div class="lbl">Abas que pode ver<div class="abas-grid">${ABAS_SITE.map((a) => `<label><input type="checkbox" name="cfgNab" value="${a.k}" checked><span><b>${esc(a.n)}</b><small>${esc(a.d)}</small></span></label>`).join("")}</div><small>Para o time de Contabilidade, por exemplo, deixe só "Minhas pendências" (e "Pendências internas", se quiser que vejam a lista toda). Dá para mudar depois em Equipe → Acesso às abas.</small></div>
       <label class="hint" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="cfgNeq" checked style="accent-color:var(--accent)"> Incluir em <b style="color:var(--ink)">Equipe</b> (pode ser responsável por subitens)</label>
       <div class="row"><button class="btn pri" type="submit">${ic("plus", 15)}Adicionar usuário</button><button class="btn" type="button" data-act="cfg-add-x">Cancelar</button></div></form>`;
   }
@@ -3133,7 +3193,9 @@ document.addEventListener("submit", async (e) => {
     if (window.pbc.membros().some((m) => m.email === email)) return toast("Esse e-mail já tem acesso. Use “Redefinir senha” na lista.", true);
     const bt = e.target.querySelector('button[type="submit"]'); bt.disabled = true; bt.textContent = "Adicionando…";
     try {
-      await window.pbc.salvarMembro({ nome, email, papel, senha });
+      const abasSel = [...e.target.querySelectorAll('input[name="cfgNab"]:checked')].map((x) => x.value);
+      if (!abasSel.length) { toast("Escolha pelo menos uma aba.", true); bt.disabled = false; bt.textContent = "Adicionar usuário"; return; }
+      await window.pbc.salvarMembro({ nome, email, papel, senha, abas: abasSel.length === ABAS_SITE.length ? null : abasSel });
       if (equipe && S.canWrite) await S.db.doc("pessoas/" + email).set({ adicionadoEm: new Date().toISOString() }).catch(() => {});
       S.cfgAdd = false; S.cfgNovaSenha = ""; S.cfgConvite = { nome, email, senha, novo: true }; render(); toast("Usuário adicionado");
     } catch (er) { toast(er.message, true); bt.disabled = false; bt.textContent = "Adicionar usuário"; }
@@ -3174,6 +3236,7 @@ document.addEventListener("change", async (e) => {
   if (!db) { render(); return; }
   if (user) {
     S.me = await user.me();
+    S.abas = window.pbc ? window.pbc.eu().abas || null : null;
     const w = await user.can("data.write"); if (w === false) S.canWrite = false;
     S.isOwner = await user.isOwner();
     if (S.me?.id) S.profiles[S.me.id] = S.me;

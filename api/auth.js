@@ -1,5 +1,5 @@
 // Login por e-mail e senha. Ações: entrar, sair, eu, trocar (senha).
-const { redis, P, hashSenha, confereSenha, criaSessao, apagaSessao, emailDaSessao, lerMembro, esqueceMembro, corpoJson, rota } = require("./_lib");
+const { redis, P, hashSenha, confereSenha, criaSessao, apagaSessao, emailDaSessao, lerMembro, esqueceMembro, corpoJson, rota, abasDe } = require("./_lib");
 
 module.exports = rota(async (req, res) => {
   if (req.method !== "POST") return res.status(405).json({ code: "bad_request" });
@@ -23,7 +23,7 @@ module.exports = rota(async (req, res) => {
     if (!m || !confereSenha(senha, m.sal, m.hash)) return res.status(401).json({ code: "invalid_argument", message: "E-mail ou senha incorretos." });
     await redis("DEL", chave);
     criaSessao(res, email);
-    return res.status(200).json({ email, nome: m.nome || email, papel: m.papel, trocarSenha: !!m.trocarSenha });
+    return res.status(200).json({ email, nome: m.nome || email, papel: m.papel, abas: abasDe(m), trocarSenha: !!m.trocarSenha });
   }
 
   if (acao === "sair") { apagaSessao(res); return res.status(200).json({ ok: true }); }
@@ -31,7 +31,7 @@ module.exports = rota(async (req, res) => {
   const email = emailDaSessao(req), m = email ? await lerMembro(email, true) : null;
   if (!m) return res.status(401).json({ code: "needs_reauth", message: "Sessão expirada." });
 
-  if (acao === "eu") return res.status(200).json({ email, nome: m.nome || email, papel: m.papel, trocarSenha: !!m.trocarSenha });
+  if (acao === "eu") return res.status(200).json({ email, nome: m.nome || email, papel: m.papel, abas: abasDe(m), trocarSenha: !!m.trocarSenha });
 
   if (acao === "trocar") {
     if (!confereSenha(String(b.atual || ""), m.sal, m.hash)) return res.status(400).json({ code: "invalid_argument", message: "Senha atual incorreta." });

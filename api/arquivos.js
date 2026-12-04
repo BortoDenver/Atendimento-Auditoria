@@ -7,7 +7,7 @@
 //   POST {acao:"apagar", id}                           → apaga (quem enviou ou o dono)
 //   GET  ?id=…&n=…                                     → {dados} da parte n (e o cadastro do arquivo)
 const crypto = require("crypto");
-const { redis, pipeline, P, exigeMembro, podeEscrever, corpoJson, rota } = require("./_lib");
+const { redis, pipeline, P, exigeMembro, podeEscrever, corpoJson, rota, temAba, semAba } = require("./_lib");
 const PARTE = 2 * 1024 * 1024, MAX = 15 * 1024 * 1024, DIA_MS = 86400000;
 const EXT = /\.(xlsx|xlsm|xls|csv|pdf)$/i;
 const META = P + "arqmeta", parteK = (id, n) => `${P}arq:${id}:${n}`;
@@ -15,6 +15,7 @@ const idOk = (s) => /^a[a-z0-9]{10,40}$/.test(String(s || ""));
 
 module.exports = rota(async (req, res) => {
   const m = await exigeMembro(req, res); if (!m) return;
+  if (!temAba(m, "internas", "mine")) return semAba(res);
   const q = new URL(req.url, "http://x").searchParams;
   if (req.method === "GET") {
     const id = q.get("id"), n = Math.max(0, parseInt(q.get("n") || "0", 10) || 0);

@@ -4,13 +4,18 @@
 // GET  ?desde=REV                                      → mudanças desde a revisão REV (para atualizar a tela)
 // POST {op:"set"|"update"|"delete", path, data}        → grava (contribuidor ou dono)
 // POST {op:"importar", itens:[{path,col,id,data}]}     → carga inicial (dono)
-const { redis, pipeline, hashParaObj, P, exigeMembro, podeEscrever, corpoJson, rota, registraMudanca, MAX_MUD } = require("./_lib");
+const { redis, pipeline, hashParaObj, P, exigeMembro, podeEscrever, corpoJson, rota, registraMudanca, MAX_MUD, temAba } = require("./_lib");
 
 // a Caixa de entrada cresce todo dia: guarda por mês (id = canal_AAAA-MM-DD_origem)
 const chaveCol = (col, id) => (col === "caixa" ? `${P}col:caixa:${String(id).split("_")[1]?.slice(0, 7) || "sem-data"}` : `${P}col:${col}`);
 const separa = (path) => { const i = String(path).lastIndexOf("/"); return i > 0 ? [path.slice(0, i), path.slice(i + 1)] : [null, null]; };
 const valido = (s) => /^[A-Za-z0-9_\-.~:@+]{1,200}$/.test(s);
-const podeLer = (m, col) => col !== "cofre" || podeEscrever(m);
+// quem pode ler cada coleção (papel e abas do site liberadas para a pessoa)
+const ABA_DA_COL = { cofre: ["controles"], controles: ["controles"], caixa: ["caixa"], caixaStatus: ["caixa"], historico: ["fundos"],
+  pidTarefas: ["portalid", "mine"], pidFundos: ["portalid", "mine"], pidBase: ["portalid"], internas: ["internas", "mine"] };
+const podeLer = (m, col) => (col !== "cofre" || podeEscrever(m)) && (!ABA_DA_COL[col] || temAba(m, ...ABA_DA_COL[col]));
+// gravar exige poder ler; fundos e equipe exigem as abas correspondentes
+const podeGravar = (m, col) => podeEscrever(m) && podeLer(m, col) && (col !== "fundos" || temAba(m, "fundos")) && (col !== "pessoas" || temAba(m, "team", "internas"));
 const mergeProfundo = (a, b) => {
   if (a && b && typeof a === "object" && typeof b === "object" && !Array.isArray(a) && !Array.isArray(b)) {
     const o = { ...a }; for (const k of Object.keys(b)) o[k] = k in a ? mergeProfundo(a[k], b[k]) : b[k]; return o;
@@ -102,6 +107,7 @@ module.exports = rota(async (req, res) => {
   if (!podeEscrever(m)) return proibido(res);
   const [col, id] = separa(b.path);
   if (!col || !valido(col) || !valido(id)) return res.status(400).json({ code: "bad_request", message: "Caminho inválido." });
+  if (!podeGravar(m, col)) return proibido(res, "Seu acesso não inclui esta parte do site.");
   const chave = chaveCol(col, id);
 
   if (b.op === "set") {

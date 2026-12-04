@@ -5,7 +5,7 @@
 //   {acao:"lote", inicio, ciclos:[{lista, det}]}  → compara com a fotografia, cria as tarefas novas e atualiza a fotografia
 //   {acao:"finalizar", inicio, resumo}           → grava o resumo da atualização em config/pidSync
 // Tarefas nunca são sobrescritas (HSETNX): responsável e conclusão definidos na ferramenta são preservados.
-const { redis, pipeline, P, exigeMembro, podeEscrever, corpoJson, rota, registraMudanca } = require("./_lib");
+const { redis, pipeline, P, exigeMembro, podeEscrever, corpoJson, rota, temAba, semAba, registraMudanca } = require("./_lib");
 
 const BASE = P + "col:pidBase", TAREFAS = P + "col:pidTarefas", FUNDOS = P + "col:pidFundos", CFG = "pidSync";
 const JANELA_INICIAL_DIAS = 15; // na primeira carga, comentários e mensagens mais antigos que isso não viram tarefa
@@ -113,6 +113,7 @@ function analisaCiclo(bruto, ant, agora, inicial) {
 
 module.exports = rota(async (req, res) => {
   const m = await exigeMembro(req, res); if (!m) return;
+  if (!temAba(m, "portalid")) return semAba(res);
   if (req.method !== "POST") return res.status(405).json({ code: "bad_request" });
   if (!podeEscrever(m)) return res.status(403).json({ code: "invalid_argument", message: "Só contribuidores e o dono atualizam o Portal ID." });
   const b = corpoJson(req);

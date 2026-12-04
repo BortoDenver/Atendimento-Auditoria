@@ -1,6 +1,6 @@
 // Lê os canais do Slack para a Caixa de entrada (token só no servidor; só membros logados).
 // Resposta no mesmo formato que o conector do claude.ai devolvia.
-const { exigeMembro, corpoJson, rota } = require("./_lib");
+const { exigeMembro, corpoJson, rota, temAba, semAba } = require("./_lib");
 const CANAIS = (process.env.SLACK_CANAIS || "C08BRNPQGSE,C08CMGGLDUN,C0697HS2KS8,C08BKLUSUM9").split(",").map((s) => s.trim());
 const nomes = new Map();
 async function slack(metodo, params) {
@@ -18,7 +18,8 @@ const dataBR = (ts) => new Date(parseFloat(ts) * 1000 - 3 * 3600 * 1000).toISOSt
 
 module.exports = rota(async (req, res) => {
   if (req.method !== "POST") return res.status(405).json({ code: "bad_request" });
-  if (!(await exigeMembro(req, res))) return;
+  const m = await exigeMembro(req, res); if (!m) return;
+  if (!temAba(m, "caixa")) return semAba(res);
   if (!process.env.SLACK_TOKEN) return res.status(501).json({ code: "server_not_connected", message: "O Slack não está configurado no servidor (variável SLACK_TOKEN)." });
   const { channel_id, oldest, limit = 100, cursor } = corpoJson(req);
   if (!CANAIS.includes(channel_id)) return res.status(403).json({ code: "blocked_by_policy", message: "Canal não liberado em SLACK_CANAIS." });

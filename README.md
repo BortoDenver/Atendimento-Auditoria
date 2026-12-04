@@ -79,6 +79,17 @@ Papéis:
 - **contribuidor**: edita tudo e vê "Senhas e logins".
 - **dono**: tudo, e administra a equipe.
 
+**Acesso às abas** (só o dono): em **Equipe → Acesso às abas**, escolha quais abas do site cada usuário vê. Exemplo: um usuário do time de Contabilidade só com "Minhas pendências". O mesmo controle aparece ao cadastrar um usuário novo.
+- Quem não tem a aba não a vê no menu, não consegue abri-la por link, e o servidor não entrega os dados dela:
+  - Caixa de entrada → e-mails e o Slack;
+  - Controles internos → contatos e senhas;
+  - Visão geral e fundos → histórico dos fundos, gravação nos fundos e sincronização com o Monday;
+  - Portal ID → tarefas e atualização do portal;
+  - Pendências internas → pendências e arquivos.
+- "Minhas pendências" inclui as pendências internas da área da pessoa, com check, comentários e anexos, e as tarefas do Portal ID atribuídas a ela.
+- Configurações (senha e tema) fica sempre disponível. O dono vê sempre todas as abas.
+- A mudança vale quando a pessoa abrir ou recarregar o site (até 30 s para valer em todo o servidor).
+
 Esqueceu a senha? O dono clica em **Redefinir senha** na lista de pessoas. Na mesma lista o dono troca o papel ou remove o acesso.
 
 ## Passo 6 — Microsoft (Outlook e Teams na Caixa de entrada)

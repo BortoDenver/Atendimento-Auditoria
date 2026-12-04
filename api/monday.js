@@ -5,7 +5,7 @@
 //   {acao:"listar", quadro, cursor}        → uma página do quadro: ids dos fundos novos (ignora grupos "Concluídos")
 //   {acao:"importar", itens:[ids]}         → lê esses itens (com subitens), converte e grava os que ainda não existem
 //   {acao:"registrar", adicionados}        → grava o resumo da sincronização em config/monday
-const { redis, pipeline, P, exigeMembro, podeEscrever, corpoJson, rota, registraMudanca } = require("./_lib");
+const { redis, pipeline, P, exigeMembro, podeEscrever, corpoJson, rota, temAba, semAba, registraMudanca } = require("./_lib");
 
 const QUADROS = [
   { id: "18402497518", nome: "Controle Auditoria 2026" },
@@ -106,6 +106,7 @@ const ignorado = (item) => /^conclu/i.test(norm(item.group && item.group.title))
 
 module.exports = rota(async (req, res) => {
   const m = await exigeMembro(req, res); if (!m) return;
+  if (!temAba(m, "fundos")) return semAba(res);
   if (req.method !== "POST") return res.status(405).json({ code: "bad_request" });
   if (!podeEscrever(m)) return res.status(403).json({ code: "invalid_argument", message: "Só contribuidores e o dono sincronizam com o Monday." });
   const b = corpoJson(req);
