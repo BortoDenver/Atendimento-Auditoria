@@ -156,7 +156,7 @@ Como funciona:
 
 Para os pontos do auditor que dependem de outras áreas, em vez do grupo no Teams.
 
-- **Áreas por pendência**: ao cadastrar, marque as áreas que precisam atuar (Contabilidade e/ou DFs). O Atendimento a Auditoria está sempre incluído e dá o último check. A área não envolvida aparece como "Não envolvida" e não precisa dar check; por exemplo, uma memória de cálculo só com a Contabilidade. No painel da pendência, o Atendimento pode incluir ou retirar uma área enquanto ela não deu o check, e a mudança fica no log.
+- **Áreas por pendência**: ao cadastrar, marque as áreas que precisam atuar (Contabilidade e/ou DFs). O Atendimento a Auditoria está sempre incluído e dá o último check. A área não envolvida aparece como "Não envolvida" e não precisa dar check; por exemplo, uma memória de cálculo só com a Contabilidade. No painel da pendência, qualquer contribuidor pode incluir ou retirar uma área enquanto ela não deu o check, e a mudança fica no log.
 - **Responsável de cada área na pendência**: abaixo de cada caixa de check há um campo livre. Escreva o nome e tecle Enter ou clique em OK. O nome fica salvo e aparece como etiqueta; clique nela para trocar. Cada troca fica no log, e o nome também aparece no relatório.
 - **Clique no item** (na lista ou em Minhas pendências) para abrir o painel dele, com **Arquivos** (Excel, CSV ou PDF, até 15 MB: use **Anexar arquivo** ou arraste o arquivo) e **Comentários**. Clicar de novo fecha o painel. Os arquivos anexados também aparecem como etiquetas na própria linha, e clicar no nome baixa o arquivo.
 - **Histórico**: um botão pequeno no fim do painel mostra o log de atividade (cadastro, checks, áreas, responsáveis e arquivos, com dia e hora), para consultas fora da rotina. Exemplo: a Contabilidade sobe a memória de cálculo, e o Atendimento baixa para enviar ao auditor.
@@ -169,7 +169,7 @@ Para os pontos do auditor que dependem de outras áreas, em vez do grupo no Team
   - **Copiar texto para o Teams** copia o texto pronto;
   - **Gerar PDF** abre a versão para imprimir ou salvar em PDF.
   - No Teams, a menção de verdade só acontece quando você digita @ e escolhe o nome.
-- **Nova pendência** (só o Atendimento a Auditoria e o dono). Campos:
+- **Nova pendência** (qualquer usuário do site com papel contribuidor ou dono). Campos:
   - ponto pendente;
   - fundo (texto livre);
   - **tipo de evento** (Exercício social, Liquidação, Transformação, Transferência ou Evento);

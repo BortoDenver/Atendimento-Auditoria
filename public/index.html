@@ -1975,7 +1975,7 @@ function renderMine() {
 function renderTeam() {
   crumbs(["Equipe"]);
   const fs = lista().filter(aberto), all = fs.flatMap((f) => docsAbertos(f));
-  $("view").innerHTML = `<section><h1>Equipe</h1><p class="sub-t">Pessoas que podem ser responsáveis por subitens. Defina a área de cada pessoa: em Pendências internas, cada um vê o que espera a sua área, e só o Atendimento a Auditoria cria pendências.</p>
+  $("view").innerHTML = `<section><h1>Equipe</h1><p class="sub-t">Pessoas que podem ser responsáveis por subitens. Defina a área de cada pessoa: em Minhas pendências, cada um vê as pendências internas que esperam a sua área.</p>
       ${window.pbc && S.isOwner ? `<div class="row" style="margin-top:10px"><button class="btn pri" data-go="config" data-sec="equipe" data-novo="1">${ic("plus", 15)}Cadastrar novo usuário</button><button class="btn" data-go="config" data-sec="equipe">Gerenciar acessos</button></div>` : ""}</section>
     ${S.canWrite ? `<div class="card pad" style="display:flex;flex-direction:column;gap:8px;max-width:560px"><label for="tSearch" style="font-weight:600;font-size:13px">Adicionar pessoa</label>
       <input id="tSearch" placeholder="Digite um nome" autocomplete="off" style="padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface)"><div id="tHits" style="display:flex;flex-direction:column;gap:4px"></div></div>` : ""}
@@ -2393,7 +2393,7 @@ document.addEventListener("click", (e) => { if (!e.target.closest(".umenu")) fec
 // Coleção "internas": {titulo, descricao, fundoNome (texto livre), tipoEvento, urg, prazo, criadoEm, criadoPor, pidId,
 //   etapas: {cont|dfs|aud: {por, em}}, status: "aberta"|"concluida", concluidaEm, coms: {id: {u, q, t}}}
 // Não há responsável por pessoa: a pendência é da ÁREA da etapa em que está (área de cada pessoa definida em Equipe).
-// Só o Atendimento a Auditoria (e o dono) cria pendências.
+// Qualquer usuário do site que pode editar (contribuidor ou dono) cria pendências; leitores só visualizam.
 const INT_ETAPAS = [
   { k: "cont", n: "Contabilidade", fila: "Com a Contabilidade", acao: "Contabilidade resolveu", c: "#2f6fb0" },
   { k: "dfs", n: "DFs", fila: "Com DFs (refazer o Draft)", acao: "DFs refez o Draft", c: "#6b4fc4" },
@@ -2408,7 +2408,7 @@ const intAbertas = () => intLista().filter((t) => t.status !== "concluida");
 const areaDe = (id) => (S.pessoas.find((p) => p.id === id) || {}).area || "";
 // pendências abertas esperando a área desta pessoa
 const intDaArea = (id) => { const a = areaDe(id); return a ? intAbertas().filter((t) => intEtapaAtual(t)?.k === a) : []; };
-const intPodeCriar = () => S.canWrite && (S.isOwner || areaDe(S.me?.id) === "aud");
+const intPodeCriar = () => S.canWrite;
 const INT_TIPOS = ["Exercício social", "Liquidação", "Transformação", "Transferência", "Evento"];
 function intAssinar() {
   if (S.int.unsub || !S.db) return;
@@ -2583,7 +2583,7 @@ async function intCriar(form) {
   const v = (k) => form.querySelector(`[name="${k}"]`)?.value.trim() || "";
   const titulo = v("titulo"); if (!titulo) { toast("Descreva o ponto pendente.", true); return; }
   if (!v("tipoEvento")) { toast("Escolha o tipo de evento.", true); form.querySelector('[name="tipoEvento"]')?.focus(); return; }
-  if (!intPodeCriar()) { toast("Só o Atendimento a Auditoria cria pendências internas.", true); return; }
+  if (!intPodeCriar()) { toast("Seu usuário só pode visualizar. Peça ao dono o papel de contribuidor.", true); return; }
   const areas = INT_ETAPAS.filter((e) => e.k === "aud" || form.querySelector(`[name="area_${e.k}"]`)?.checked).map((e) => e.k);
   const id = novoId("i"), agora = new Date().toISOString();
   const doc = { areas, titulo: titulo.slice(0, 500), fundoNome: v("fundo").slice(0, 300) || null, tipoEvento: v("tipoEvento"), data: v("data") || null, urg: v("urg") || null,
@@ -2664,7 +2664,7 @@ function renderInternas() {
       : (a, b) => ((PID_URG[a.urg]?.o ?? 3) - (PID_URG[b.urg]?.o ?? 3)) || String(a.data || a.criadoEm || "").localeCompare(String(b.data || b.criadoEm || "")));
   let h = `<section class="row between" style="align-items:flex-end"><div><h1>Pendências internas</h1><p class="sub-t">Pontos do auditor que dependem de outras áreas. Cada área envolvida dá o check quando termina a sua parte, nesta ordem: <b>Contabilidade → DFs → Atendimento a Auditoria</b>. Com todos os checks, o ponto vai para Concluídos. <b>Clique no item</b> para anexar arquivos e comentar.</p></div>
     <div class="row">${!S.int.rel ? `<button class="btn" data-act="int-rel">${ic("book", 15)}Relatório de pendências</button>` : ""}
-    ${intPodeCriar() && !S.int.novo ? `<button class="btn pri" data-act="int-novo">${ic("plus", 15)}Nova pendência</button>` : S.canWrite && !intPodeCriar() ? `<span class="hint" style="max-width:260px">Só o Atendimento a Auditoria cadastra pendências. A área de cada pessoa é definida em Equipe.</span>` : ""}</div></section>
+    ${intPodeCriar() && !S.int.novo ? `<button class="btn pri" data-act="int-novo">${ic("plus", 15)}Nova pendência</button>` : ""}</div></section>
     ${S.int.rel ? intRelPainel() : ""}
     ${S.int.novo ? intFormHTML() : ""}
     <nav class="ptabs" aria-label="Situação"><button class="ptab${conc ? "" : " on"}" data-act="int-aba" data-k="abertas">Pendências<span class="n">${abertas.length}</span></button><button class="ptab${conc ? " on" : ""}" data-act="int-aba" data-k="concluidas">Concluídos<span class="n">${todas.length - abertas.length}</span></button></nav>
@@ -2733,7 +2733,7 @@ async function intAcao(act, t, ev) {
   if (act === "int-de-pid") {
     const pt = pidLista().find((x) => x.id === t.closest("[data-pidt]")?.dataset.pidt); if (!pt) return;
     if (pt.interna && S.int.itens.has(pt.interna)) { S.int.foco = pt.interna; S.int.aba = "abertas"; return go({ name: "internas" }); }
-    if (!intPodeCriar()) { toast("Só o Atendimento a Auditoria cria pendências internas.", true); return; }
+    if (!intPodeCriar()) { toast("Seu usuário só pode visualizar. Peça ao dono o papel de contribuidor.", true); return; }
     const mod = String(pt.modalidade || "").toUpperCase();
     const tipoEvento = mod === "EXERCICIO" ? "Exercício social" : mod.includes("LIQUIDACAO") ? "Liquidação" : mod.includes("TRANSFORMACAO") ? "Transformação" : mod.includes("TRANSFERENCIA") ? "Transferência" : mod.startsWith("EVENTO") ? "Evento" : "";
     S.int.novo = { foco: true, areas: ["cont", "dfs", "aud"], pidId: pt.id, titulo: pt.titulo || "", fundo: pt.fundo || "", tipoEvento, urg: pt.urg || "", data: hojeISO() };
