@@ -156,9 +156,10 @@ Como funciona:
 
 Para os pontos do auditor que dependem de outras áreas, em vez do grupo no Teams.
 
-- **Áreas por pendência**: ao cadastrar, marque as áreas que precisam atuar (Contabilidade e/ou DFs). O Atendimento a Auditoria está sempre incluído e dá o último check. A área não envolvida aparece como "Não envolvida" e não precisa dar check; por exemplo, uma memória de cálculo só com a Contabilidade. No painel do **Log**, o Atendimento pode incluir ou retirar uma área enquanto ela não deu o check, e a mudança fica no log.
+- **Áreas por pendência**: ao cadastrar, marque as áreas que precisam atuar (Contabilidade e/ou DFs). O Atendimento a Auditoria está sempre incluído e dá o último check. A área não envolvida aparece como "Não envolvida" e não precisa dar check; por exemplo, uma memória de cálculo só com a Contabilidade. No painel da pendência, o Atendimento pode incluir ou retirar uma área enquanto ela não deu o check, e a mudança fica no log.
 - **Responsável de cada área na pendência**: abaixo de cada caixa de check há um campo livre. Escreva o nome e tecle Enter ou clique em OK. O nome fica salvo e aparece como etiqueta; clique nela para trocar. Cada troca fica no log, e o nome também aparece no relatório.
-- **Arquivos (Excel, CSV ou PDF, até 15 MB)**: use o botão **📎 Anexar**, que fica logo abaixo do nome da pendência, tanto na lista quanto em Minhas pendências. Os arquivos anexados aparecem ali mesmo, e clicar no nome baixa o arquivo. No painel **Log e comentários** também dá para anexar arrastando o arquivo. Exemplo: a Contabilidade sobe a memória de cálculo, e o Atendimento baixa para enviar ao auditor.
+- **Clique no item** (na lista ou em Minhas pendências) para abrir o painel dele, com **Arquivos** (Excel, CSV ou PDF, até 15 MB: use **Anexar arquivo** ou arraste o arquivo) e **Comentários**. Clicar de novo fecha o painel. Os arquivos anexados também aparecem como etiquetas na própria linha, e clicar no nome baixa o arquivo.
+- **Histórico**: um botão pequeno no fim do painel mostra o log de atividade (cadastro, checks, áreas, responsáveis e arquivos, com dia e hora), para consultas fora da rotina. Exemplo: a Contabilidade sobe a memória de cálculo, e o Atendimento baixa para enviar ao auditor.
   - Os arquivos ficam no próprio Redis, divididos em partes de 2 MB (rota `api/arquivos.js`), e só quem está logado baixa.
   - Quem enviou ou o dono pode apagar.
   - Envio e exclusão de arquivo ficam no log.
@@ -180,7 +181,6 @@ Para os pontos do auditor que dependem de outras áreas, em vez do grupo no Team
   - Os checks seguem a ordem Contabilidade → DFs → Atendimento. A próxima caixa só libera depois da anterior.
   - Só o último check dado pode ser desmarcado.
   - Com os 3 checks, o ponto vai para **Concluídos**, e a tarefa do Portal ID de origem também é concluída.
-- O botão **Log** abre o **log de atividade** com dia e hora de cada evento: cadastro, check de cada área (com quem deu), check desmarcado e conclusão. Abre também os comentários entre as áreas.
 - **Minhas pendências** mostra o que espera a área da pessoa, com o botão de check e os comentários na mesma linha. A área de cada pessoa é definida em **Equipe**.
 - Os dados ficam na coleção `internas`. O log fica em `log` e os comentários em `coms`, ambos guardados por chave para que nada se perca quando duas pessoas mexem ao mesmo tempo.
 
