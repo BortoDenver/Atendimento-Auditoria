@@ -1,5 +1,5 @@
-// Portal ID Corretora (juraudit.idcorretora.com.br) → Caixa de entrada de tarefas do Denver PBC.
-// A leitura acontece no navegador de quem está logado no portal (favorito "Enviar ao Denver PBC"); o servidor nunca acessa o portal.
+// Portal ID Corretora (juraudit.idcorretora.com.br) → Caixa de entrada de tarefas da Gestão de Auditoria.
+// A leitura acontece no navegador de quem está logado no portal (favorito "Enviar à Gestão de Auditoria"); o servidor nunca acessa o portal.
 // O portal NÃO é copiado para a ferramenta: guardamos só uma "fotografia" mínima de cada ciclo (pidBase) para saber o que mudou,
 // e cada novidade enviada por terceiros (auditor ou ID) vira uma tarefa em pidTarefas, com responsável e status aberta/concluída.
 //   {acao:"lote", inicio, ciclos:[{lista, det}]}  → compara com a fotografia, cria as tarefas novas e atualiza a fotografia

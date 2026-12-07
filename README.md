@@ -1,4 +1,4 @@
-# Denver PBC — hospedagem própria (Vercel + Redis)
+# Gestão de Auditoria — hospedagem própria (Vercel + Redis)
 
 A mesma ferramenta do claude.ai, adaptada para rodar na sua conta da Vercel, com os dados num Redis (Upstash) conectado pela própria Vercel. Não há Supabase nem outro serviço externo de banco.
 
@@ -133,7 +133,7 @@ A aba **Portal ID** é uma **caixa de entrada**: mostra só o que terceiros (aud
 
 O portal bloqueia acessos de servidores e não tem API liberada, então a leitura é feita **no navegador de quem está logado no portal**, por um favorito. Não precisa de variável nem de token novo.
 
-1. Na aba Portal ID, abra **Como buscar** e arraste o botão **★ Enviar ao Denver PBC** para a barra de favoritos (uma vez por computador).
+1. Na aba Portal ID, abra **Como buscar** e arraste o botão **★ Enviar à Gestão de Auditoria** para a barra de favoritos (uma vez por computador).
 2. Clique em **Abrir o portal para buscar**, entre no portal com o seu login e espere a lista de fundos aparecer.
 3. Clique no favorito. Ele lê o portal (cerca de 1 minuto), abre a aba Portal ID e coloca as novidades na caixa de entrada. Contribuidores e o dono podem usar.
 4. Se o navegador bloquear a janela, o favorito salva um arquivo `portal-id-AAAA-MM-DD.json`. Use **Importar arquivo .json** na aba.

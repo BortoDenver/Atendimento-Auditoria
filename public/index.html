@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Denver PBC</title>
+<title>Gestão de Auditoria</title>
 <script>try{var t=localStorage.getItem("aa.theme");if(t)document.documentElement.setAttribute("data-theme",t);var d=localStorage.getItem("aa.dens");if(d)document.documentElement.setAttribute("data-density",d)}catch(e){}</script>
 <script src="/shim.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -864,7 +864,7 @@ function renderNav() {
   const cnt = (a, p) => fs.filter((f) => f.aba === a && (!p || f.pagina === p)).length;
   const mine = S.me?.id ? fs.flatMap((f) => docsAbertos(f)).filter((d) => d.resp === S.me.id).length + pidAbertas().filter((t) => t.resp === S.me.id).length + intDaArea(S.me.id).length : 0;
   const on = (c) => (c ? " on" : "");
-  let h = `<div class="brand"><div class="logo">D</div><div><b>Denver PBC</b><span>Atendimento a Auditoria</span></div></div>
+  let h = `<div class="brand"><div class="logo">G</div><div><b>Gestão de Auditoria</b><span>Denver Contábil</span></div></div>
   <div class="nav-sec">
     ${podeVer("home") ? `<button class="nl${on(v.name === "home")}" data-go="home"><span class="lab">${ic("home")}Visão geral</span></button>` : ""}
     ${podeVer("caixa") ? `<button class="nl${on(v.name === "caixa")}" data-go="caixa"><span class="lab">${ic("inbox")}Caixa de entrada</span><span class="n">${cxLista().filter((m) => !cxStatus(m) && !m.auto).length || ""}</span></button>` : ""}
@@ -1430,7 +1430,7 @@ async function cxTriar(m, dados) {
 }
 
 // --- Portal ID Corretora (juraudit): caixa de entrada das demandas enviadas por terceiros no portal
-// O favorito "Enviar ao Denver PBC" roda no portal, lê tudo só com consultas (portalConsulta) e entrega os dados
+// O favorito "Enviar à Gestão de Auditoria" roda no portal, lê tudo só com consultas (portalConsulta) e entrega os dados
 // a esta página por postMessage. O servidor (/api/portalid) compara com a leitura anterior e cria uma tarefa
 // para cada novidade de terceiros: subitem pedido, subitem devolvido, comentário, pedido avulso e mensagem.
 const PORTAL_ID = "https://juraudit.idcorretora.com.br";
@@ -1507,7 +1507,7 @@ const pidAtribuir = (ids, resp) => pidSalvar(ids, { resp: resp || null }, (n) =>
 function pidFavorito() {
   var PBC = "__PBC__", APP = "pbc-portalid";
   if (location.hostname !== "juraudit.idcorretora.com.br") { alert("Use este favorito com o portal da ID aberto (juraudit.idcorretora.com.br) e logado."); return; }
-  if (window.__pbcPid) { alert("O envio ao Denver PBC já está em andamento. Veja o aviso no canto da tela."); return; }
+  if (window.__pbcPid) { alert("O envio à Gestão de Auditoria já está em andamento. Veja o aviso no canto da tela."); return; }
   window.__pbcPid = 1;
   var win = window.open(PBC + "/#portalid", "pbc_portalid");
   var box = document.createElement("div");
@@ -1515,10 +1515,10 @@ function pidFavorito() {
   document.body.appendChild(box);
   var ligado = false;
   var manda = function (tipo, texto) { if (ligado && win && !win.closed) try { win.postMessage({ app: APP, tipo: tipo, texto: texto }, PBC); } catch (e) {} };
-  var msg = function (t) { box.textContent = "Denver PBC · " + t; manda("lendo", t); };
-  var fim = function (t) { box.textContent = "Denver PBC · " + t; window.__pbcPid = 0; setTimeout(function () { box.remove(); }, 20000); };
+  var msg = function (t) { box.textContent = "Gestão de Auditoria · " + t; manda("lendo", t); };
+  var fim = function (t) { box.textContent = "Gestão de Auditoria · " + t; window.__pbcPid = 0; setTimeout(function () { box.remove(); }, 20000); };
   var espera = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
-  // espera o Denver PBC carregar (e o login, se ele pedir) e responder "pronto"
+  // espera a Gestão de Auditoria carregar (e o login, se ele pedir) e responder "pronto"
   var conecta = function (limiteMs) {
     return new Promise(function (ok) {
       if (!win) return ok(false);
@@ -1535,7 +1535,7 @@ function pidFavorito() {
   };
   (async function () {
     try {
-      box.textContent = "Denver PBC · conectando à aba do Denver PBC (se ele pedir login, entre por lá)…";
+      box.textContent = "Gestão de Auditoria · conectando à aba da Gestão de Auditoria (se ela pedir login, entre por lá)…";
       ligado = await conecta(3 * 60000);
       // sessão do portal: usa o token salvo pelo portal e, se venceu, renova com o refresh token (só em memória)
       var k = Object.keys(localStorage).find(function (x) { return /^CognitoIdentityServiceProvider\..+\.LastAuthUser$/.test(x); });
@@ -1583,19 +1583,19 @@ function pidFavorito() {
         var a = document.createElement("a");
         a.href = URL.createObjectURL(new Blob([JSON.stringify(dados)], { type: "application/json" }));
         a.download = "portal-id-" + dados.extraidoEm.slice(0, 10) + ".json"; document.body.appendChild(a); a.click(); a.remove();
-        fim("não consegui falar com a aba do Denver PBC. Salvei o arquivo " + a.download + " em Downloads: na aba Portal ID, use “Importar arquivo .json”.");
+        fim("não consegui falar com a aba da Gestão de Auditoria. Salvei o arquivo " + a.download + " em Downloads: na aba Portal ID, use “Importar arquivo .json”.");
         return;
       }
-      box.textContent = "Denver PBC · enviando ao Denver PBC…";
+      box.textContent = "Gestão de Auditoria · enviando à Gestão de Auditoria…";
       var r2 = await new Promise(function (ok, falha) {
         var iv, h = function (e) {
           if (e.origin !== PBC || !e.data || e.data.app !== APP) return;
-          if (e.data.tipo === "progresso") box.textContent = "Denver PBC · " + e.data.texto;
+          if (e.data.tipo === "progresso") box.textContent = "Gestão de Auditoria · " + e.data.texto;
           else if (e.data.tipo === "fim" || e.data.tipo === "erro") { clearInterval(iv); window.removeEventListener("message", h); e.data.tipo === "fim" ? ok(e.data) : falha(new Error(e.data.texto)); }
         };
         window.addEventListener("message", h);
         win.postMessage(dados, PBC);
-        iv = setInterval(function () { if (win.closed) { clearInterval(iv); window.removeEventListener("message", h); falha(new Error("a aba do Denver PBC foi fechada antes de terminar.")); } }, 1000);
+        iv = setInterval(function () { if (win.closed) { clearInterval(iv); window.removeEventListener("message", h); falha(new Error("a aba da Gestão de Auditoria foi fechada antes de terminar.")); } }, 1000);
       });
       fim("✓ " + r2.texto);
     } catch (err) { var t = (err && err.message) || String(err); manda("erro", t); fim("⚠ " + t); }
@@ -1604,10 +1604,10 @@ function pidFavorito() {
 const pidFavoritoHref = () => "javascript:" + encodeURIComponent("(" + pidFavorito.toString().replace("__PBC__", location.origin) + ")()");
 const pidAvisa = (alvo, tipo, texto) => { try { alvo && alvo.postMessage({ app: PID_APP, tipo, texto }, PORTAL_ID); } catch (e) {} };
 async function pidReceber(dados, alvo) {
-  if (S.pid.rec && S.pid.rec.rodando) { pidAvisa(alvo, "erro", "já existe uma atualização em andamento no Denver PBC."); return; }
+  if (S.pid.rec && S.pid.rec.rodando) { pidAvisa(alvo, "erro", "já existe uma atualização em andamento na Gestão de Auditoria."); return; }
   const ciclos = dados && Array.isArray(dados.ciclos) ? dados.ciclos.filter((c) => c && c.lista && c.lista.id && c.det) : [];
   if (!ciclos.length) { toast("O arquivo não tem dados do Portal ID.", true); pidAvisa(alvo, "erro", "nenhum fundo recebido."); return; }
-  if (!window.pbc || !S.canWrite) { toast("Só contribuidores e o dono atualizam o Portal ID.", true); pidAvisa(alvo, "erro", "seu usuário no Denver PBC não pode gravar."); return; }
+  if (!window.pbc || !S.canWrite) { toast("Só contribuidores e o dono atualizam o Portal ID.", true); pidAvisa(alvo, "erro", "seu usuário na Gestão de Auditoria não pode gravar."); return; }
   const inicio = new Date().toISOString(), tot = { tarefas: 0, concluidasAuto: 0 };
   S.pid.bruto = dados; // última leitura completa, só nesta aba (botão "Baixar a leitura do portal")
   S.pid.rec = { rodando: true, feito: 0, total: ciclos.length, erro: "" };
@@ -1617,7 +1617,7 @@ async function pidReceber(dados, alvo) {
       const r = await window.pbc.portalId({ acao: "lote", inicio, ciclos: ciclos.slice(i, i + 15) });
       tot.tarefas += +r.tarefas || 0; tot.concluidasAuto += +r.concluidasAuto || 0;
       S.pid.rec.feito = Math.min(ciclos.length, i + 15);
-      pidAvisa(alvo, "progresso", `gravando no Denver PBC: ${S.pid.rec.feito} de ${ciclos.length} fundos`);
+      pidAvisa(alvo, "progresso", `gravando na Gestão de Auditoria: ${S.pid.rec.feito} de ${ciclos.length} fundos`);
       render();
     }
     const fim = await window.pbc.portalId({ acao: "finalizar", inicio, ciclos: ciclos.length, resumo: tot, usuarioPortal: dados.usuario || "" });
@@ -1627,7 +1627,7 @@ async function pidReceber(dados, alvo) {
     toast("Portal ID: " + texto); pidAvisa(alvo, "fim", (fim.inicial ? "primeira carga: " : "") + texto); render();
   } catch (e) {
     S.pid.rec = { rodando: false, erro: e.message || "falha ao gravar" }; render();
-    pidAvisa(alvo, "erro", "o Denver PBC não conseguiu gravar (" + (e.message || "erro") + ").");
+    pidAvisa(alvo, "erro", "a Gestão de Auditoria não conseguiu gravar (" + (e.message || "erro") + ").");
   }
 }
 window.addEventListener("message", (e) => {
@@ -1675,9 +1675,9 @@ function renderPortalId() {
       : S.pid.aguardando ? `<div class="notice">Aguardando o portal… Se nada aparecer em alguns segundos, volte à aba do portal e veja o aviso no canto inferior direito.${window.opener ? "" : " Esta aba foi aberta sem ligação com o portal: clique no favorito de novo a partir da aba do portal."}</div>` : ""}
     <details class="pid-passos"${info ? "" : " open"}><summary>Como buscar</summary>
       <ol>
-        <li>Uma vez só: arraste o botão <a class="btn sm pri pid-fav" href="${esc(pidFavoritoHref())}" data-act="pid-fav" draggable="true" title="Arraste para a barra de favoritos">★ Enviar ao Denver PBC</a> para a barra de favoritos do navegador.</li>
+        <li>Uma vez só: arraste o botão <a class="btn sm pri pid-fav" href="${esc(pidFavoritoHref())}" data-act="pid-fav" draggable="true" title="Arraste para a barra de favoritos">★ Enviar à Gestão de Auditoria</a> para a barra de favoritos do navegador.</li>
         <li>Clique em <b>Abrir o portal</b>, entre com o seu login e espere a lista de fundos aparecer.</li>
-        <li>No portal, clique no favorito <b>Enviar ao Denver PBC</b>. Ele lê o portal (cerca de 1 minuto), abre esta aba e coloca na caixa de entrada só o que é novo e foi enviado por terceiros.</li>
+        <li>No portal, clique no favorito <b>Enviar à Gestão de Auditoria</b>. Ele lê o portal (cerca de 1 minuto), abre esta aba e coloca na caixa de entrada só o que é novo e foi enviado por terceiros.</li>
       </ol></details>
     <div class="row"><a class="btn pri" href="${PORTAL_ID}/#/portal/meus-fundos" target="_blank" rel="noopener">${ic("refresh", 15)}Abrir o portal para buscar ↗</a>
       <label class="btn" style="cursor:pointer">${ic("upload", 15)}Importar arquivo .json<input type="file" accept="application/json,.json" data-pidarq hidden></label>
@@ -1719,7 +1719,7 @@ function renderPortalId() {
         ${t.texto ? `<div class="cx-txt${aberto ? " full" : ""}">${t.autor ? `<b>${esc(t.autor)}:</b> ` : ""}${esc(t.texto)}</div>` : ""}
         <div class="cx-top" style="margin-top:4px"><span>${t.em ? "Enviado " + esc(quando(t.em)) : t.cargaInicial ? "Pendente no portal na primeira carga" : "Apareceu no portal " + esc(quando(t.chegouEm))}</span>
           ${conc ? `<span>${t.auto ? esc(t.auto) : "Concluída"}${t.concluidaPor ? " por " + esc(pname(t.concluidaPor)) : ""} · ${esc(quando(t.concluidaEm))}</span>` : ""}
-          ${fp ? `<button class="chip info" data-fund="${esc(fp.id)}" title="Abrir o fundo no Denver PBC">Ver fundo no Denver PBC</button>` : ""}
+          ${fp ? `<button class="chip info" data-fund="${esc(fp.id)}" title="Abrir a ficha do fundo na Gestão de Auditoria">Ver fundo</button>` : ""}
           ${t.texto && t.texto.length > 160 ? `<button class="btn ghost sm" data-act="pid-ler">${aberto ? "Menos" : "Ler mais"}</button>` : ""}</div>
         ${pidComsHTML(t)}
       </div>
@@ -3018,7 +3018,7 @@ function geraSenha() {
   crypto.getRandomValues(a);
   return [...a].map((x) => c[x % c.length]).join("").replace(/(.{4})(.{4})(.{4})/, "$1-$2-$3");
 }
-const conviteTxt = (o) => `Olá, ${o.nome || o.email}! Seu acesso ao Denver PBC:\n${location.origin}\nE-mail: ${o.email}\nSenha provisória: ${o.senha}\nNo primeiro acesso você vai definir uma senha pessoal.`;
+const conviteTxt = (o) => `Olá, ${o.nome || o.email}! Seu acesso à Gestão de Auditoria:\n${location.origin}\nE-mail: ${o.email}\nSenha provisória: ${o.senha}\nNo primeiro acesso você vai definir uma senha pessoal.`;
 function forcaSenha(v) {
   let n = 0; if (v.length >= 8) n++; if (v.length >= 12) n++; if (/[a-z]/.test(v) && /[A-Z]/.test(v)) n++; if (/\d/.test(v)) n++; if (/[^A-Za-z0-9]/.test(v)) n++;
   return [{ w: 10, c: "var(--late)", t: "Muito curta" }, { w: 25, c: "var(--late)", t: "Fraca" }, { w: 50, c: "var(--warn)", t: "Razoável" }, { w: 75, c: "var(--info)", t: "Boa" }, { w: 100, c: "var(--ok)", t: "Forte" }, { w: 100, c: "var(--ok)", t: "Forte" }][v ? n : 0];

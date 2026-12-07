@@ -1,5 +1,5 @@
 /*
- * Denver PBC — ponte para hospedagem própria (Vercel + Redis da Vercel).
+ * Gestão de Auditoria — ponte para hospedagem própria (Vercel + Redis da Vercel).
  *
  * A página (index.html) foi escrita para o claude.ai e chama window.claude.use("db" | "user" | "mcp").
  * Este arquivo oferece essas três funções usando as rotas /api desta hospedagem:
@@ -57,7 +57,7 @@
   function capa(html) {
     let el = document.getElementById("pbc-cap");
     if (!el) { el = document.createElement("div"); el.id = "pbc-cap"; document.body.appendChild(el); }
-    el.innerHTML = `<style>${CSS}</style><div class="box" role="dialog" aria-modal="true"><div class="marca"><i>D</i><div><b>Denver PBC</b><div style="font-size:12px;color:var(--muted,#5a6763)">Atendimento a Auditoria</div></div></div>${html}</div>`;
+    el.innerHTML = `<style>${CSS}</style><div class="box" role="dialog" aria-modal="true"><div class="marca"><i>G</i><div><b>Gestão de Auditoria</b><div style="font-size:12px;color:var(--muted,#5a6763)">Denver Contábil</div></div></div>${html}</div>`;
     el.querySelectorAll("[data-ver]").forEach((b) => (b.onclick = () => { const i = b.previousElementSibling; i.type = i.type === "password" ? "text" : "password"; b.textContent = i.type === "password" ? "Mostrar" : "Ocultar"; }));
     return el;
   }
