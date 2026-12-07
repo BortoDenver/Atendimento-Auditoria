@@ -23,7 +23,8 @@ async function pipeline(cmds) {
 const hashParaObj = (arr) => { const o = {}; for (let i = 0; arr && i < arr.length; i += 2) o[arr[i]] = arr[i + 1]; return o; };
 
 // ---------- feed de mudanças (a página consulta ?desde=REV para atualizar a tela) ----------
-const MAX_MUD = 3000;
+// histórico de mudanças guardado para atualizar as telas abertas (leituras grandes do Portal ID geram milhares)
+const MAX_MUD = 20000;
 async function registraMudanca(paths) {
   const rev = await redis("INCRBY", P + "rev", paths.length);
   const cmds = paths.map((p, i) => ["ZADD", P + "mudancas", rev - paths.length + 1 + i, p]);

@@ -58,9 +58,12 @@ module.exports = rota(async (req, res) => {
     if (q.has("desde")) {
       const desde = +q.get("desde") || 0, rev = +(await redis("GET", P + "rev")) || 0;
       if (rev <= desde) return res.status(200).json({ rev, mudancas: [] });
+      // o histórico já descartou mudanças que esta tela não viu: recarregar tudo
       const menor = await redis("ZRANGE", P + "mudancas", 0, 0, "WITHSCORES");
-      if (desde && menor && menor.length && +menor[1] > desde + 1 && (await redis("ZCARD", P + "mudancas")) >= MAX_MUD) return res.status(200).json({ rev, recarregar: true });
+      if (menor && menor.length && +menor[1] > desde + 1 && (await redis("ZCARD", P + "mudancas")) >= MAX_MUD) return res.status(200).json({ rev, recarregar: true });
       const paths = (await redis("ZRANGEBYSCORE", P + "mudancas", `(${desde}`, "+inf")).filter((p) => podeLer(m, separa(p)[0]));
+      // mudanças demais de uma vez (ex.: primeira leitura do Portal ID): recarregar é mais rápido e cabe no limite da Vercel
+      if (paths.length > 1500) return res.status(200).json({ rev, recarregar: true });
       const vals = await pipeline(paths.map((p) => { const [c, i] = separa(p); return ["HGET", chaveCol(c, i), i]; }));
       return res.status(200).json({ rev, mudancas: paths.map((p, i) => ({ path: p, data: vals[i] ? JSON.parse(vals[i]) : null })) });
     }

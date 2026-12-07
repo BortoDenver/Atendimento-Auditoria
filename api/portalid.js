@@ -69,19 +69,22 @@ function analisaCiclo(bruto, ant, agora, inicial) {
     if (!naItem[k] || String(iso(o.em) || "") > String(iso(naItem[k].em) || "")) naItem[k] = o;
   }
 
-  const nomeItem = {}, itensBase = {};
+  // podeAnexar: o portal só mostra o botão "Anexar" nos itens em que a Denver (contador) deve enviar documento.
+  // A equipe atua nesses; os demais, só sob demanda. Guardado em cada tarefa do item (e atualizado a cada busca).
+  const nomeItem = {}, itensBase = {}, anexarItem = {}, marcar = [];
   for (const it of D.itens || []) {
     if (!it || !it.id || it.secao) continue;
     const iid = String(it.id), st = String(it.status || "PENDENTE").toUpperCase(), antes = antItens[iid];
-    const nome = txt(it.texto, 500) || "(sem nome)";
+    const nome = txt(it.texto, 500) || "(sem nome)", pa = !!it.podeAnexar;
+    anexarItem[iid] = pa; marcar.push({ id: chave(`item-${cicloId}-${iid}`), v: pa });
     nomeItem[iid] = nome; itensBase[iid] = st;
     if (st === "PENDENTE") {
       const na = naItem[iid], motivo = na ? motivoNA(na) : MOTIVO_CONCILIACAO;
       const coberto = !!na || (conciliacaoComAnexo && cobertoPelaConciliacao(nome));
       // subitem pedido (novo) ou devolvido para pendente pelo auditor
-      if (!antes && !it.criadoPeloContador) nova("item", iid, { titulo: nome, texto: "Documento solicitado no checklist do portal.", itemId: iid, em: null,
+      if (!antes && !it.criadoPeloContador) nova("item", iid, { titulo: nome, texto: "Documento solicitado no checklist do portal.", itemId: iid, em: null, podeAnexar: pa,
         ...(coberto ? { status: "concluida", concluidaEm: agora, concluidaPor: null, auto: motivo } : {}) });
-      else if (antes && antes !== "PENDENTE" && !coberto) nova("devolvido", `${iid}-${agora}`, { titulo: nome, texto: `Voltou para pendente (antes: ${antes === "RECEBIDO" ? "recebido" : "validado"}).`, itemId: iid, em: null });
+      else if (antes && antes !== "PENDENTE" && !coberto) nova("devolvido", `${iid}-${agora}`, { titulo: nome, texto: `Voltou para pendente (antes: ${antes === "RECEBIDO" ? "recebido" : "validado"}).`, itemId: iid, em: null, podeAnexar: pa });
       // a conciliação pode ter recebido o anexo depois: conclui a tarefa do subitem que ainda estiver aberta
       if (coberto) fechar.push({ id: chave(`item-${cicloId}-${iid}`), motivo });
     } else if (antes === "PENDENTE" || !antes) {
@@ -96,6 +99,7 @@ function analisaCiclo(bruto, ant, agora, inicial) {
     const oid = String(o.id); obsIds.push(oid);
     if (antObs.has(oid) || o.minha || daDenver(o.autor) || !recente(iso(o.em))) continue;
     nova("comentario", oid, { titulo: nomeItem[o.itemId] || "Subitem do checklist", texto: txt(o.texto, 4000), autor: nomeAutor(o.autor), itemId: o.itemId || null, em: iso(o.em),
+      podeAnexar: o.itemId != null && anexarItem[String(o.itemId)] !== undefined ? anexarItem[String(o.itemId)] : null,
       ...(ehNaoAplicavel(o.texto) ? { status: "concluida", concluidaEm: agora, concluidaPor: null, auto: motivoNA(o) } : {}) });
   }
 
@@ -108,7 +112,7 @@ function analisaCiclo(bruto, ant, agora, inicial) {
     nova(pedido ? "pedido" : "mensagem", mid, { titulo: pedido ? "Pedido avulso de documento" : "Mensagem na conversa do fundo", texto: txt(m.mensagem, 4000), autor: nomeAutor(m.autor), autorTipo: txt(m.autorTipo, 40), em: iso(m.criadoEm) });
   }
 
-  return { fundo, base: { ...fundo, itens: itensBase, obs: obsIds, conv: convIds, vistoEm: agora }, tarefas, fechar };
+  return { fundo, base: { ...fundo, itens: itensBase, obs: obsIds, conv: convIds, vistoEm: agora }, tarefas, fechar, marcar };
 }
 
 module.exports = rota(async (req, res) => {
@@ -126,10 +130,10 @@ module.exports = rota(async (req, res) => {
     const ids = ciclos.map((c) => String((c.lista && c.lista.id) || c.det.ciclo.id));
     const antes = await pipeline(ids.map((id) => ["HGET", BASE, id]));
     const fundosAnt = await pipeline(ids.map((id) => ["HGET", FUNDOS, id]));
-    const novas = [], fechar = [], baseCmds = [], fundoPaths = [];
+    const novas = [], fechar = [], marcar = [], baseCmds = [], fundoPaths = [];
     ciclos.forEach((c, i) => {
       const r = analisaCiclo(c, antes[i] ? JSON.parse(antes[i]) : null, agora, inicial);
-      novas.push(...r.tarefas); fechar.push(...r.fechar);
+      novas.push(...r.tarefas); fechar.push(...r.fechar); marcar.push(...r.marcar);
       baseCmds.push(["HSET", BASE, r.base.cicloId, JSON.stringify(r.base)]);
       // dados do fundo (nome, CNPJ, mês findo, modalidade, analista…) ficam num cadastro à parte, sempre atualizado,
       // para as tarefas já existentes também mostrarem a informação mais recente
@@ -140,6 +144,16 @@ module.exports = rota(async (req, res) => {
     const criadas = novas.length ? await pipeline(novas.map((t) => ["HSETNX", TAREFAS, t.id, JSON.stringify(t)])) : [];
     const criadasLista = novas.filter((_, i) => +criadas[i] === 1);
     const paths = criadasLista.map((t) => "pidTarefas/" + t.id);
+    // tarefas de item que já existiam: grava/atualiza se o item tem o botão "Anexar" no portal
+    if (marcar.length) {
+      const atuais = await pipeline(marcar.map((x) => ["HGET", TAREFAS, x.id])), cmds = [];
+      marcar.forEach((x, i) => {
+        const t = atuais[i] ? JSON.parse(atuais[i]) : null;
+        if (!t || t.podeAnexar === x.v) return;
+        t.podeAnexar = x.v; cmds.push(["HSET", TAREFAS, x.id, JSON.stringify(t)]); paths.push("pidTarefas/" + x.id);
+      });
+      for (let i = 0; i < cmds.length; i += 200) await pipeline(cmds.slice(i, i + 200));
+    }
     let concluidasAuto = 0;
     // conclui automaticamente as tarefas de subitem que o portal já marcou como recebido/validado
     if (fechar.length) {

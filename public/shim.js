@@ -13,7 +13,7 @@
   "use strict";
   const INTERVALO = 30000; // ms entre consultas de mudanças (só com a aba visível)
   const MS_SCOPES = ["User.Read", "Mail.Read", "Mail.Read.Shared", "Chat.Read"];
-  const st = { eu: null, membros: [], cfg: null, rev: 0, msal: null, msConta: null };
+  const st = { eu: null, membros: [], cfg: null, rev: null, msal: null, msConta: null }; // rev null = ainda não leu nada
 
   // ---------- utilidades ----------
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -143,7 +143,7 @@
       return total;
     } catch (e) {
       importando.erro = e.message || "Falha na importação."; importando.fim = true; avisa(); throw e;
-    } finally { importando = null; }
+    } finally { importando = null; if (st.recarregarDepois) setTimeout(() => location.reload(), 2500); }
   }
 
   // ---------- sincronização com o Monday (só acrescenta fundos novos) ----------
@@ -180,7 +180,7 @@
       return { adicionados: importando.adicionados, lidos };
     } catch (e) {
       importando.erro = e.message || "Falha na sincronização."; importando.fim = true; avisa(); throw e;
-    } finally { importando = null; }
+    } finally { importando = null; if (st.recarregarDepois) setTimeout(() => location.reload(), 2500); }
   }
 
   // ---------- arquivos anexados (Excel/PDF), enviados e baixados em partes ----------
@@ -290,12 +290,16 @@
   const aplica = (path, data) => aplicaLote([{ path, data }]);
   let consultando = null, proxima = null;
   function consultaMudancas(forcar) {
-    if (!st.eu) return Promise.resolve();
+    if (!st.eu || st.rev == null) return Promise.resolve(); // ainda não carregou nada: não há de onde partir
     if (consultando) return forcar ? consultando.then(() => consultaMudancas()) : consultando;
     consultando = (async () => {
       try {
-        const r = await api("/api/db?desde=" + st.rev);
-        if (r.recarregar) { location.reload(); return; }
+        const r = await api("/api/db?desde=" + (st.rev || 0));
+        if (r.recarregar) {
+          // nunca recarrega no meio de uma importação ou sincronização desta aba: recarrega quando ela terminar
+          if (importando || (typeof window.pbcOcupado === "function" && window.pbcOcupado())) { st.recarregarDepois = true; return; }
+          location.reload(); return;
+        }
         if ((r.mudancas || []).length) aplicaLote(r.mudancas);
         st.rev = Math.max(st.rev, r.rev || 0);
         st.ultimaSync = Date.now(); st.syncErro = "";
@@ -317,7 +321,7 @@
         const qs = new URLSearchParams({ col }); if (where) { qs.set("campo", where[0]); qs.set("op", where[1]); qs.set("valor", where[2]); }
         api("/api/db?" + qs).then((r) => {
           for (const d of r.docs || []) o.map.set(d.id, d.data);
-          st.rev = st.rev ? Math.min(st.rev, r.rev || 0) : r.rev || 0;
+          st.rev = st.rev == null ? r.rev || 0 : Math.min(st.rev, r.rev || 0);
           o.pronto = true; cb(snapCol(o)); st.ultimaSync = Date.now(); avisaSync(); agenda(INTERVALO);
         }).catch((e) => err && err(e));
         return () => ouvintesCol.delete(o);
